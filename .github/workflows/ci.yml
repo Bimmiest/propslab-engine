@@ -46,9 +46,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The rule checks below compare the pull request with its base branch,
+          # so they need the base branch and the merge base.
+          fetch-depth: 0
 
       # Node from .nvmrc, the npm cache, `npm ci --ignore-scripts`.
       - uses: Bimmiest/shared-workflows/.github/actions/setup-node-project@171cd386717395c01be5e23ab926823c7b246cf6 # v1.11.0
+
+      # The mechanical rules of CLAUDE.md, on what the pull request changes:
+      # scripts/check.mjs and its checks come from repo-template through the
+      # template sync (estate ADR 0042; docs/ci.md of repo-template, "The rule
+      # checks"). It reads text and needs no build. HEAD is detached here, so
+      # the branch rule stays with PR hygiene. The base reaches the shell
+      # through `env:`.
+      - name: The rules of CLAUDE.md
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/check.mjs --base "origin/$BASE_REF"
 
       # The regex engine is a git dependency, which the lockfile pins by
       # commit with no integrity hash. Its pcre2.wasm must match this

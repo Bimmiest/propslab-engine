@@ -15,7 +15,8 @@ coverage/
 reports/
 
 # Agent worktrees and local session state. CLAUDE.md itself is committed.
-.claude/
+.claude/*
+!.claude/settings.json
 
 # Editors and operating systems
 .vscode/*

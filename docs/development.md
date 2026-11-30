@@ -95,6 +95,23 @@ heading in the topic file of that area: [ci.md](ci.md),
 | `node scripts/generate-ocsf-classes.js <ocsf-schema>` | Makes `src/ocsf/ocsfClassesData.ts` again from a checkout of the OCSF schema ([recipes.md](recipes.md#add-or-update-the-ocsf-classes)). |
 | `node scripts/check-ignored-issues.mjs` | The weekly roster check. Set `GITHUB_TOKEN` to avoid the API's limit. |
 
+### The hooks
+
+`scripts/check.mjs`, its checks in `scripts/checks/`, `scripts/check-hook.mjs`,
+`scripts/hooks-path.mjs`, `.githooks/` and `.claude/settings.json` come from
+[repo-template](https://github.com/Bimmiest/repo-template) through the
+template sync (estate ADR 0042). Do not change them here. Change them in
+repo-template, and the sync opens a pull request here. The rules and the
+reasons are in repo-template's ADR 0006 and its `docs/ci.md`.
+
+- CI runs the rule checks on each pull request. Only CI enforces.
+- The Claude Code hooks run the same checks at each edit, commit and push,
+  and run `npm run gates` before `gh pr create`.
+- This package is a git dependency of other repositories, and npm runs a
+  `prepare` script when it installs one. So this repository has no
+  `prepare` script, and the git hooks are off until you turn them on. Run
+  `node scripts/hooks-path.mjs` once in each checkout.
+
 ### A change that a consumer must see before a release
 
 In the consumer, install your checkout in place of the tag:
