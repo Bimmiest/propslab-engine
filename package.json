@@ -42,6 +42,7 @@
     "README.md"
   ],
   "scripts": {
+    "gates": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
