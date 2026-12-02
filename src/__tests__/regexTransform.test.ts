@@ -28,7 +28,7 @@ function stanza(name: string, directives: Record<string, string>): ConfStanza {
  * defaults to index-time, which is right for DEST_KEY/WRITE_META routing.
  */
 function searchTime(ev: SplunkEvent, s: ConfStanza) {
-  return applyRegexTransform(ev, s, undefined, 'search-time');
+  return applyRegexTransform(ev, s, { phase: 'search-time' });
 }
 
 describe('applyRegexTransform — zero-length match guard', () => {
@@ -519,7 +519,7 @@ describe('applyRegexTransform — search-time-only attributes are ignored index-
     // DELIMS is the alternative to REGEX, so an index-time reference leaves the
     // stanza with no extraction mechanism at all.
     const s = stanza('pairs', { DELIMS: '"|", "="' });
-    const result = applyRegexTransform(event('a=1|b=2'), s, undefined, 'index-time');
+    const result = applyRegexTransform(event('a=1|b=2'), s, { phase: 'index-time' });
     expect(result.matched).toBe(false);
     expect(result.fields).toEqual({});
   });
@@ -534,10 +534,10 @@ describe('applyRegexTransform — search-time-only attributes are ignored index-
     // writes the field, as the FORMAT path does (test below). MV_ADD stays
     // inert here — the MV_ADD = false case below produces the same multivalue.
     const s = stanza('nums', { REGEX: '(?<num>\\d+)', REPEAT_MATCH: 'true', MV_ADD: 'true' });
-    const result = applyRegexTransform(event('1 2 3'), s, undefined, 'index-time');
+    const result = applyRegexTransform(event('1 2 3'), s, { phase: 'index-time' });
     expect(result.fields['num']).toEqual(['1', '2', '3']);
     const withoutMvAdd = stanza('nums', { REGEX: '(?<num>\\d+)', REPEAT_MATCH: 'true', MV_ADD: 'false' });
-    expect(applyRegexTransform(event('1 2 3'), withoutMvAdd, undefined, 'index-time').fields['num']).toEqual([
+    expect(applyRegexTransform(event('1 2 3'), withoutMvAdd, { phase: 'index-time' }).fields['num']).toEqual([
       '1',
       '2',
       '3',
@@ -578,20 +578,16 @@ describe('propslab#175 — $0 in a FORMAT pair names nothing', () => {
     const r = applyRegexTransform(
       event('2026-01-15T10:00:00Z code=503'),
       stanza('t', { REGEX: 'code=(\\d+)', FORMAT: 'whole::$0 first::$1' }),
-      undefined,
-      'search-time',
+      { phase: 'search-time' },
     );
     expect(r.fields['whole']).toBeUndefined();
     expect(r.fields['first']).toBe('503');
   });
 
   it('does not mistake $01 or $10 for a $0 reference', () => {
-    const r = applyRegexTransform(
-      event('code=503'),
-      stanza('t', { REGEX: 'code=(\\d+)', FORMAT: 'a::$10' }),
-      undefined,
-      'search-time',
-    );
+    const r = applyRegexTransform(event('code=503'), stanza('t', { REGEX: 'code=(\\d+)', FORMAT: 'a::$10' }), {
+      phase: 'search-time',
+    });
     // $10 is group 1 followed by a literal 0, and must survive the $0 filter.
     expect(r.fields['a']).toBe('5030');
   });
@@ -602,8 +598,7 @@ describe('propslab#174 — MV_ADD in the FORMAT-pairs path', () => {
     const r = applyRegexTransform(
       event('label=a label=b label=c'),
       stanza('t', { REGEX: 'label=(\\w+)', FORMAT: 'label::$1', REPEAT_MATCH: 'true' }),
-      undefined,
-      'search-time',
+      { phase: 'search-time' },
     );
     expect(r.fields['label']).toBe('a');
   });
@@ -612,8 +607,7 @@ describe('propslab#174 — MV_ADD in the FORMAT-pairs path', () => {
     const r = applyRegexTransform(
       event('label=a label=b'),
       stanza('t', { REGEX: 'label=(\\w+)', FORMAT: 'label::$1', MV_ADD: 'true' }),
-      undefined,
-      'search-time',
+      { phase: 'search-time' },
     );
     expect(r.fields['label']).toEqual(['a', 'b']);
   });
@@ -690,7 +684,7 @@ describe('propslab#285 — MV_ADD agrees between named groups and FORMAT', () =>
 // each match writing the field), for index-time named groups and FORMAT pairs
 // alike.
 describe('propslab#303 — index-time REPEAT_MATCH agrees between named groups and FORMAT', () => {
-  const indexTime = (s: ConfStanza) => applyRegexTransform(event('n=1 n=2 n=3'), s, undefined, 'index-time');
+  const indexTime = (s: ConfStanza) => applyRegexTransform(event('n=1 n=2 n=3'), s, { phase: 'index-time' });
 
   it('collects every match from named groups, as FORMAT does', () => {
     const named = indexTime(stanza('t', { REGEX: 'n=(?<n>\\d+)', WRITE_META: 'true', REPEAT_MATCH: 'true' }));

@@ -209,16 +209,20 @@ function applyLookahead(sourceValue: string, transformStanza: ConfStanza, phase:
   return sourceValue.length > lookahead ? sourceValue.slice(0, lookahead) : sourceValue;
 }
 
+/** A REGEX that did not match: what noMatchResult reads. */
+interface MissedRun {
+  transformStanza: ConfStanza;
+  settings: RegexSettings;
+  compiled: SplunkRegex;
+  pattern: string;
+  sourceValue: string;
+  phase: Phase;
+  mayExplain: () => boolean;
+}
+
 /** The result of a REGEX that did not match: DEFAULT_VALUE, or why nothing happened. */
-function noMatchResult(
-  transformStanza: ConfStanza,
-  settings: RegexSettings,
-  compiled: SplunkRegex,
-  pattern: string,
-  sourceValue: string,
-  phase: Phase,
-  mayExplain: () => boolean,
-): TransformResult {
+function noMatchResult(run: MissedRun): TransformResult {
+  const { transformStanza, settings, compiled, pattern, sourceValue, phase, mayExplain } = run;
   const result: TransformResult = { fields: {}, matched: false };
   // DEFAULT_VALUE: an index-time transform whose REGEX fails writes this value
   // to DEST_KEY instead of doing nothing, so the destination is written for
@@ -416,18 +420,26 @@ function resolveFormat(transformStanza: ConfStanza, run: MatchedRun): string | u
   );
 }
 
-export function applyRegexTransform(
-  event: SplunkEvent,
-  transformStanza: ConfStanza,
-  onInvalidRegex?: (pattern: string) => void,
-  phase: Phase = 'index-time',
+/** How applyRegexTransform runs a stanza, and what it reports to. */
+export interface RegexTransformOptions {
+  /** Called with the pattern when the REGEX does not compile, so the caller can report it. */
+  onInvalidRegex?: (pattern: string) => void;
+  /** The pass; index time when absent. */
+  phase?: Phase;
   /**
    * Whether a REGEX that did not match is analysed for how far it got. Asked
    * only when it did not match, so the caller can count analyses against the
    * run's per-directive cap.
    */
-  mayExplain: () => boolean = () => true,
+  mayExplain?: () => boolean;
+}
+
+export function applyRegexTransform(
+  event: SplunkEvent,
+  transformStanza: ConfStanza,
+  options: RegexTransformOptions = {},
 ): TransformResult {
+  const { onInvalidRegex, phase = 'index-time', mayExplain = () => true } = options;
   const settings = readRegexSettings(transformStanza, phase);
   const { regexDir, sourceKeyDir } = settings;
   const cleanName = keyCleaner(transformStanza, settings.writeMeta, phase);
@@ -459,7 +471,9 @@ export function applyRegexTransform(
   // The first match decides named vs numbered handling and is the only match
   // for non-REPEAT_MATCH extraction.
   const firstMatch = compiled.exec(sourceValue);
-  if (!firstMatch) return noMatchResult(transformStanza, settings, compiled, pattern, sourceValue, phase, mayExplain);
+  if (!firstMatch) {
+    return noMatchResult({ transformStanza, settings, compiled, pattern, sourceValue, phase, mayExplain });
+  }
 
   const run: MatchedRun = {
     result: { fields: {}, matched: true },

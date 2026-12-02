@@ -1,6 +1,6 @@
 import type { ConfDirective, ParsedConf, ProcessingStep, SplunkEvent } from '../types';
 import { extractFields } from './fieldExtractor';
-import { applyTransforms } from './transformsProcessor';
+import { applyTransforms, type TransformsPass } from './transformsProcessor';
 import { applyKvMode } from './kvMode';
 import { getField } from '../utils/fieldBag';
 import { replayContext, type RunContext } from '../runContext';
@@ -43,14 +43,14 @@ export function attributeRawMutations(
     const mutations = event.rawMutations;
     if (!mutations || mutations.length === 0) return strip(event);
 
-    const directives = resolveDirectives(event, index);
+    const pass: TransformsPass = { directives: resolveDirectives(event, index), transformsConf, phase: 'search-time' };
     // Consecutive mutations share a string (one's "after" is the next one's
     // "before"), so memoising by raw text roughly halves the replay cost.
     const cache = new Map<string, FieldBag>();
     const extract = (raw: string): FieldBag => {
       const hit = cache.get(raw);
       if (hit) return hit;
-      const fields = extractFromRaw(event, raw, directives, transformsConf, replay);
+      const fields = extractFromRaw(event, raw, pass, replay);
       cache.set(raw, fields);
       return fields;
     };
@@ -75,13 +75,7 @@ export function attributeRawMutations(
  * replay of rules that already reported themselves on the real pass, and
  * re-reporting would duplicate every warning once per mutation.
  */
-function extractFromRaw(
-  event: SplunkEvent,
-  raw: string,
-  directives: ConfDirective[],
-  transformsConf: ParsedConf,
-  replay: RunContext,
-): FieldBag {
+function extractFromRaw(event: SplunkEvent, raw: string, pass: TransformsPass, replay: RunContext): FieldBag {
   const probe: SplunkEvent = {
     ...event,
     _raw: raw,
@@ -96,9 +90,9 @@ function extractFromRaw(
     // The replay context declines capture offsets: this probe returns `fields`
     // alone and starts from `fieldOffsets: undefined`, so every span the 'd'
     // flag would compute here is discarded.
-    probed = extractFields(probed, directives, replay);
-    probed = applyTransforms(probed, directives, transformsConf, 'search-time', replay);
-    probed = applyKvMode(probed, directives, replay);
+    probed = extractFields(probed, pass.directives, replay);
+    probed = applyTransforms(probed, pass, replay);
+    probed = applyKvMode(probed, pass.directives, replay);
   } catch (err) {
     if (err instanceof RegexDeadlineError) throw err;
     // A replay that throws yields no attribution for this mutation rather than

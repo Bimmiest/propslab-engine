@@ -47,9 +47,7 @@ describe('applyTransforms — DEST_KEY=_raw data-loss warning', () => {
     });
     const e = applyTransforms(
       [event('connect from 10.0.0.1 port 443 with details')],
-      transformsDir('mask'),
-      conf,
-      'index-time',
+      { directives: transformsDir('mask'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW, diags),
     )[0]!;
     expect(e._raw).toBe('10.0.0.1'); // whole event replaced by the capture
@@ -65,9 +63,7 @@ describe('applyTransforms — DEST_KEY=_raw data-loss warning', () => {
     });
     const e = applyTransforms(
       [event('connect from 10.0.0.1 port 443')],
-      transformsDir('mask'),
-      conf,
-      'index-time',
+      { directives: transformsDir('mask'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW, diags),
     )[0]!;
     expect(e._raw).toBe('connect from REDACTED port 443');
@@ -78,7 +74,11 @@ describe('applyTransforms — DEST_KEY=_raw data-loss warning', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('mask', { REGEX: '(?<a>\\d+)', FORMAT: '$1', DEST_KEY: '_raw' });
     const events = [event('aaaa 1 bbbb cccc dddd'), event('eeee 2 ffff gggg hhhh'), event('iiii 3 jjjj kkkk llll')];
-    applyTransforms(events, transformsDir('mask'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      events,
+      { directives: transformsDir('mask'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.filter(lossMsg)).toHaveLength(1);
   });
 });
@@ -94,9 +94,7 @@ describe('applyTransforms — unknown DEST_KEY warning (SEM-11)', () => {
     const conf = transformsConf('route', { REGEX: '(.*)', FORMAT: '$1', DEST_KEY: 'MetaData:Bogus' });
     const out = applyTransforms(
       [event('hello')],
-      transformsDir('route'),
-      conf,
-      'index-time',
+      { directives: transformsDir('route'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW, diags),
     )[0]!;
     expect(diags).toEqual([]);
@@ -106,14 +104,22 @@ describe('applyTransforms — unknown DEST_KEY warning (SEM-11)', () => {
   it('does not warn for a documented key', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('route', { REGEX: '(.*)', FORMAT: 'host::web01', DEST_KEY: 'MetaData:Host' });
-    applyTransforms([event('hello')], transformsDir('route'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('hello')],
+      { directives: transformsDir('route'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.some(unknownMsg)).toBe(false);
   });
 
   it('emits an informational note for a valid-but-unsimulated routing key', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('route', { REGEX: '(.*)', FORMAT: 'my_group', DEST_KEY: '_TCP_ROUTING' });
-    applyTransforms([event('hello')], transformsDir('route'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('hello')],
+      { directives: transformsDir('route'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.map((d) => [d.code, d.level])).toContainEqual(['dest-key-not-simulated', 'info']);
     expect(diags.some(unknownMsg)).toBe(false);
   });
@@ -128,17 +134,29 @@ describe('applyTransforms — queue routing is last-wins (SEM-1)', () => {
   const dir = transformsDir('setnull, setparsing');
 
   it('a later indexQueue overrides an earlier nullQueue for matching events', () => {
-    const e = applyTransforms([event('KEEP-ME please')], dir, conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('KEEP-ME please')],
+      { directives: dir, transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e._meta._queue).toBe('indexQueue'); // survives — setparsing ran after setnull
   });
 
   it('events that do not match the later rule stay nullQueue', () => {
-    const e = applyTransforms([event('drop this line')], dir, conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('drop this line')],
+      { directives: dir, transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e._meta._queue).toBe('nullQueue');
   });
 
   it('keeps (does not remove) nullQueue events so they can be shown as dropped', () => {
-    const out = applyTransforms([event('drop this line')], dir, conf, 'index-time', runCtx(FIXED_NOW));
+    const out = applyTransforms(
+      [event('drop this line')],
+      { directives: dir, transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    );
     expect(out).toHaveLength(1);
   });
 });
@@ -152,7 +170,11 @@ describe('applyTransforms — classes applied in ASCII order (SEM-4)', () => {
     // File order puts class "z" before class "a"; ASCII order runs a then z, so
     // z's nullQueue is the last write and wins.
     const dirs = [classDir('z', 'setnull'), classDir('a', 'setindex')];
-    const e = applyTransforms([event('anything')], dirs, conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('anything')],
+      { directives: dirs, transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e._meta._queue).toBe('nullQueue');
   });
 });
@@ -161,14 +183,22 @@ describe('applyTransforms — index-time extraction without WRITE_META (SEM-7)',
   it('warns when an index-time transform extracts fields with no WRITE_META/DEST_KEY', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('grab', { REGEX: '(?<user>\\w+)' });
-    applyTransforms([event('alice')], transformsDir('grab'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('alice')],
+      { directives: transformsDir('grab'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.map((d) => d.code)).toContain('transform-no-write-meta');
   });
 
   it('does NOT warn when WRITE_META = true is set', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('grab', { REGEX: '(?<user>\\w+)', WRITE_META: 'true' });
-    applyTransforms([event('alice')], transformsDir('grab'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('alice')],
+      { directives: transformsDir('grab'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.map((d) => d.code)).not.toContain('transform-no-write-meta');
   });
 
@@ -178,7 +208,11 @@ describe('applyTransforms — index-time extraction without WRITE_META (SEM-7)',
     const reportDir: ConfDirective[] = [
       { key: 'REPORT-x', value: 'grab', line: 1, directiveType: 'REPORT', className: 'x' },
     ];
-    applyTransforms([event('alice')], reportDir, conf, 'search-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('alice')],
+      { directives: reportDir, transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.map((d) => d.code)).not.toContain('transform-no-write-meta');
   });
 
@@ -190,9 +224,7 @@ describe('applyTransforms — index-time extraction without WRITE_META (SEM-7)',
     const conf = transformsConf('grab', { REGEX: '(?<user>\\w+)' });
     const e = applyTransforms(
       [event('alice')],
-      transformsDir('grab'),
-      conf,
-      'index-time',
+      { directives: transformsDir('grab'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW, diags),
     )[0]!;
     expect(e.fields['user']).toBeUndefined();
@@ -209,7 +241,11 @@ describe('applyTransforms — index-time extraction without WRITE_META (SEM-7)',
       { key: 'WRITE_META', value: 'false', line: 2, directiveType: 'WRITE_META' },
       { key: 'WRITE_META', value: 'true', line: 3, directiveType: 'WRITE_META' },
     );
-    const e = applyTransforms([event('alice')], transformsDir('grab'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('alice')],
+      { directives: transformsDir('grab'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e.fields['user']).toBe('alice');
   });
 
@@ -221,14 +257,22 @@ describe('applyTransforms — index-time extraction without WRITE_META (SEM-7)',
     const reportDir: ConfDirective[] = [
       { key: 'REPORT-x', value: 'word', line: 1, directiveType: 'REPORT', className: 'x' },
     ];
-    const e = applyTransforms([event('alice')], reportDir, conf, 'search-time', runCtx(FIXED_NOW, diags))[0]!;
+    const e = applyTransforms(
+      [event('alice')],
+      { directives: reportDir, transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW, diags),
+    )[0]!;
     expect(e.fields).toEqual({});
     expect(diags.map((d) => d.code)).toContain('report-no-format');
   });
 
   it('keeps the index-time default FORMAT for the same stanza under TRANSFORMS-', () => {
     const conf = transformsConf('word', { REGEX: '(\\w+)', WRITE_META: 'true' });
-    const e = applyTransforms([event('alice')], transformsDir('word'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('alice')],
+      { directives: transformsDir('word'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e.fields['word']).toBe('alice');
   });
 
@@ -238,13 +282,21 @@ describe('applyTransforms — index-time extraction without WRITE_META (SEM-7)',
     const reportDir: ConfDirective[] = [
       { key: 'REPORT-x', value: 'opt', line: 1, directiveType: 'REPORT', className: 'x' },
     ];
-    applyTransforms([event('x')], reportDir, conf, 'search-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('x')],
+      { directives: reportDir, transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.map((d) => d.code)).not.toContain('report-no-format');
   });
 
   it('still stores what DEST_KEY = _meta writes', () => {
     const conf = transformsConf('grab', { REGEX: '(\\w+)', DEST_KEY: '_meta', FORMAT: 'user::$1' });
-    const e = applyTransforms([event('alice')], transformsDir('grab'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('alice')],
+      { directives: transformsDir('grab'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e._meta['user']).toBe('alice');
   });
 });
@@ -260,9 +312,7 @@ describe('applyTransforms — INGEST_EVAL interleaving (SEM-2)', () => {
     // List order: eval rewrites _raw, then the regex extracts from the new _raw.
     const e = applyTransforms(
       [event('original text')],
-      transformsDir('rewrite, extract'),
-      conf,
-      'index-time',
+      { directives: transformsDir('rewrite, extract'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW),
     )[0]!;
     expect(e._raw).toBe('HELLO');
@@ -274,7 +324,11 @@ describe('applyTransforms — INGEST_EVAL interleaving (SEM-2)', () => {
     const reportDir: ConfDirective[] = [
       { key: 'REPORT-x', value: 'rewrite', line: 1, directiveType: 'REPORT', className: 'x' },
     ];
-    const e = applyTransforms([event('original text')], reportDir, conf, 'search-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('original text')],
+      { directives: reportDir, transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e._raw).toBe('original text');
   });
 });
@@ -288,9 +342,7 @@ describe('applyTransforms — DEST_KEY is index-time only (propslab#57)', () => 
     const conf = transformsConf('drop', { REGEX: 'DEBUG', DEST_KEY: 'queue', FORMAT: 'nullQueue' });
     const out = applyTransforms(
       [event('DEBUG something')],
-      reportDir('drop'),
-      conf,
-      'search-time',
+      { directives: reportDir('drop'), transformsConf: conf, phase: 'search-time' },
       runCtx(FIXED_NOW),
     )[0]!;
     expect(out._meta._queue).toBeUndefined();
@@ -302,7 +354,11 @@ describe('applyTransforms — DEST_KEY is index-time only (propslab#57)', () => 
       DEST_KEY: 'MetaData:Sourcetype',
       FORMAT: 'sourcetype::other',
     });
-    const out = applyTransforms([event('anything')], reportDir('force'), conf, 'search-time', runCtx(FIXED_NOW))[0]!;
+    const out = applyTransforms(
+      [event('anything')],
+      { directives: reportDir('force'), transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(out.metadata.sourcetype).toBe('st');
   });
 
@@ -310,9 +366,7 @@ describe('applyTransforms — DEST_KEY is index-time only (propslab#57)', () => 
     const conf = transformsConf('mask', { REGEX: '(\\w+)', DEST_KEY: '_raw', FORMAT: '$1' });
     const out = applyTransforms(
       [event('keep all of this')],
-      reportDir('mask'),
-      conf,
-      'search-time',
+      { directives: reportDir('mask'), transformsConf: conf, phase: 'search-time' },
       runCtx(FIXED_NOW),
     )[0]!;
     expect(out._raw).toBe('keep all of this');
@@ -327,9 +381,7 @@ describe('applyTransforms — DEST_KEY is index-time only (propslab#57)', () => 
     });
     const out = applyTransforms(
       [event('user=alice')],
-      reportDir('r'),
-      conf,
-      'search-time',
+      { directives: reportDir('r'), transformsConf: conf, phase: 'search-time' },
       runCtx(FIXED_NOW, diags),
     )[0]!;
     expect(out.fields['user']).toBe('alice');
@@ -341,9 +393,7 @@ describe('applyTransforms — DEST_KEY is index-time only (propslab#57)', () => 
     const conf = transformsConf('drop', { REGEX: 'DEBUG', DEST_KEY: 'queue', FORMAT: 'nullQueue' });
     const out = applyTransforms(
       [event('DEBUG something')],
-      transformsDir('drop'),
-      conf,
-      'index-time',
+      { directives: transformsDir('drop'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW),
     )[0]!;
     expect(out._meta._queue).toBe('nullQueue');
@@ -360,9 +410,7 @@ describe('applyTransforms — SOURCE_KEY reads pipeline metadata (propslab#53)',
     });
     const out = applyTransforms(
       [event('anything')],
-      transformsDir('force_sourcetype'),
-      conf,
-      'index-time',
+      { directives: transformsDir('force_sourcetype'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW),
     )[0]!;
     expect(out.metadata.sourcetype).toBe('forced');
@@ -375,7 +423,11 @@ describe('applyTransforms — SOURCE_KEY reads pipeline metadata (propslab#53)',
       FORMAT: 'captured_host::$1',
       WRITE_META: 'true',
     });
-    const out = applyTransforms([event('x')], transformsDir('t'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const out = applyTransforms(
+      [event('x')],
+      { directives: transformsDir('t'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(out.fields['captured_host']).toBe('h');
   });
 
@@ -389,7 +441,11 @@ describe('applyTransforms — SOURCE_KEY reads pipeline metadata (propslab#53)',
       WRITE_META: 'true',
     });
     const ev = { ...event('x'), metadata: { ...event('x').metadata, index: 'main' } };
-    const out = applyTransforms([ev], transformsDir('t'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const out = applyTransforms(
+      [ev],
+      { directives: transformsDir('t'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(out.fields['captured_index']).toBe('main');
   });
 
@@ -400,7 +456,11 @@ describe('applyTransforms — SOURCE_KEY reads pipeline metadata (propslab#53)',
       FORMAT: 'q::$1',
       WRITE_META: 'true',
     });
-    const out = applyTransforms([event('x')], transformsDir('t'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const out = applyTransforms(
+      [event('x')],
+      { directives: transformsDir('t'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(out.fields['q']).toBe('indexQueue');
   });
 
@@ -412,7 +472,11 @@ describe('applyTransforms — SOURCE_KEY reads pipeline metadata (propslab#53)',
       FORMAT: 'tier_copy::$1',
       WRITE_META: 'true',
     });
-    const out = applyTransforms([ev], transformsDir('t'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const out = applyTransforms(
+      [ev],
+      { directives: transformsDir('t'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(out.fields['tier_copy']).toBe('gold');
   });
 
@@ -426,14 +490,22 @@ describe('applyTransforms — SOURCE_KEY reads pipeline metadata (propslab#53)',
       FORMAT: 'meta_copy::$1',
       WRITE_META: 'true',
     });
-    const out = applyTransforms([ev], transformsDir('t'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const out = applyTransforms(
+      [ev],
+      { directives: transformsDir('t'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(out.fields['meta_copy']).toBe('tier::gold');
   });
 
   it('still reads the queue through SOURCE_KEY = queue after a reroute', () => {
     const conf = transformsConf('t', { SOURCE_KEY: 'queue', REGEX: '(\\w+)', FORMAT: 'q::$1', WRITE_META: 'true' });
     const ev = { ...event('x'), _meta: { _queue: 'nullQueue' } };
-    const out = applyTransforms([ev], transformsDir('t'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const out = applyTransforms(
+      [ev],
+      { directives: transformsDir('t'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(out.fields['q']).toBe('nullQueue');
   });
 });
@@ -449,7 +521,11 @@ describe('applyTransforms — search-time-only attributes reached index-time', (
   it('warns when a DELIMS stanza is referenced by TRANSFORMS-', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('pairs', { DELIMS: '"|", "="' });
-    applyTransforms([event('a=1|b=2')], transformsDir('pairs'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('a=1|b=2')],
+      { directives: transformsDir('pairs'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
 
     const warning = diags.find(warnMsg);
     expect(warning).toBeDefined();
@@ -465,9 +541,7 @@ describe('applyTransforms — search-time-only attributes reached index-time', (
     const conf = transformsConf('pairs', { DELIMS: '"|", "="' });
     applyTransforms(
       [event('a=1|b=2'), event('c=3|d=4'), event('e=5|f=6')],
-      transformsDir('pairs'),
-      conf,
-      'index-time',
+      { directives: transformsDir('pairs'), transformsConf: conf, phase: 'index-time' },
       runCtx(FIXED_NOW, diags),
     );
     expect(diags.filter(warnMsg)).toHaveLength(1);
@@ -481,7 +555,11 @@ describe('applyTransforms — search-time-only attributes reached index-time', (
       MV_ADD: 'true',
       CLEAN_KEYS: 'false',
     });
-    applyTransforms([event('a=1')], transformsDir('kv'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('a=1')],
+      { directives: transformsDir('kv'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
 
     const warning = diags.find(warnMsg);
     expect(warning?.message).toContain('MV_ADD');
@@ -493,14 +571,22 @@ describe('applyTransforms — search-time-only attributes reached index-time', (
   it('stays quiet on the search-time pass, where the attributes are valid', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('pairs', { DELIMS: '"|", "="' });
-    applyTransforms([event('a=1|b=2')], reportDir('pairs'), conf, 'search-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('a=1|b=2')],
+      { directives: reportDir('pairs'), transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.filter(warnMsg)).toHaveLength(0);
   });
 
   it('stays quiet for a stanza that uses none of them', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('route', { REGEX: '(\\w+)', DEST_KEY: 'MetaData:Index', FORMAT: 'main' });
-    applyTransforms([event('hello')], transformsDir('route'), conf, 'index-time', runCtx(FIXED_NOW, diags));
+    applyTransforms(
+      [event('hello')],
+      { directives: transformsDir('route'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW, diags),
+    );
     expect(diags.filter(warnMsg)).toHaveLength(0);
   });
 });
@@ -617,7 +703,11 @@ describe('applyTransforms — the step describes what the transform did (propsla
 
   it('does not claim "extracted fields" over an empty list for a CLONE_SOURCETYPE-only stanza', () => {
     const conf = transformsConf('cloner', { REGEX: '.', CLONE_SOURCETYPE: 'copy' });
-    const [original] = applyTransforms([event('x')], transformsDir('cloner'), conf, 'index-time', runCtx(FIXED_NOW));
+    const [original] = applyTransforms(
+      [event('x')],
+      { directives: transformsDir('cloner'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    );
     const step = lastStep(original);
     expect(step?.description).not.toContain('extracted fields');
     expect(step?.description).toContain('CLONE_SOURCETYPE = copy');
@@ -626,25 +716,41 @@ describe('applyTransforms — the step describes what the transform did (propsla
 
   it('says a match with nothing to capture extracted nothing', () => {
     const conf = transformsConf('noop', { REGEX: '.', FORMAT: '' });
-    const [out] = applyTransforms([event('x')], reportDir('noop'), conf, 'search-time', runCtx(FIXED_NOW));
+    const [out] = applyTransforms(
+      [event('x')],
+      { directives: reportDir('noop'), transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW),
+    );
     expect(lastStep(out)?.description).toBe('Transform matched; it extracted no fields');
   });
 
   it('still lists the fields a transform did extract', () => {
     const conf = transformsConf('ex', { REGEX: 'user=(?<user>\\w+)' });
-    const [out] = applyTransforms([event('user=alice')], reportDir('ex'), conf, 'search-time', runCtx(FIXED_NOW));
+    const [out] = applyTransforms(
+      [event('user=alice')],
+      { directives: reportDir('ex'), transformsConf: conf, phase: 'search-time' },
+      runCtx(FIXED_NOW),
+    );
     expect(lastStep(out)?.description).toBe('Transform extracted fields: user');
   });
 
   it('records a DEST_KEY = MetaData:* rewrite old → new, as INGEST_EVAL does', () => {
     const conf = transformsConf('route', { REGEX: '.', FORMAT: 'host::web01', DEST_KEY: 'MetaData:Host' });
-    const [out] = applyTransforms([event('x')], transformsDir('route'), conf, 'index-time', runCtx(FIXED_NOW));
+    const [out] = applyTransforms(
+      [event('x')],
+      { directives: transformsDir('route'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    );
     expect(lastStep(out)?.metadataChanges).toEqual([{ key: 'host', from: 'h', to: 'web01' }]);
   });
 
   it('records no metadata change for a transform that routes elsewhere', () => {
     const conf = transformsConf('q', { REGEX: '.', FORMAT: 'nullQueue', DEST_KEY: 'queue' });
-    const [out] = applyTransforms([event('x')], transformsDir('q'), conf, 'index-time', runCtx(FIXED_NOW));
+    const [out] = applyTransforms(
+      [event('x')],
+      { directives: transformsDir('q'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    );
     expect(lastStep(out)?.metadataChanges).toBeUndefined();
   });
 });
@@ -660,13 +766,21 @@ describe('applyTransforms — DEST_KEY=_meta keeps every match and value (propsl
       REPEAT_MATCH: 'true',
       WRITE_META: 'true',
     });
-    const e = applyTransforms([event('n=1 n=2 n=3')], transformsDir('nums'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('n=1 n=2 n=3')],
+      { directives: transformsDir('nums'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e._meta['num']).toEqual(['1', '2', '3']);
   });
 
   it('writes the first match only without REPEAT_MATCH', () => {
     const conf = transformsConf('nums', { REGEX: 'n=(\\d+)', FORMAT: 'num::$1', DEST_KEY: '_meta' });
-    const e = applyTransforms([event('n=1 n=2 n=3')], transformsDir('nums'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('n=1 n=2 n=3')],
+      { directives: transformsDir('nums'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e._meta['num']).toBe('1');
   });
 });
@@ -676,13 +790,21 @@ describe('applyTransforms — DEST_KEY=_meta keeps every match and value (propsl
 describe('applyTransforms — FORMAT is expanded in one pass (propslab#365)', () => {
   it('does not re-expand ${name} text that came from a capture', () => {
     const conf = transformsConf('f', { REGEX: '(?<a>\\S+) (\\S+)', FORMAT: 'f::$2', WRITE_META: 'true' });
-    const e = applyTransforms([event('x ${a}')], transformsDir('f'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('x ${a}')],
+      { directives: transformsDir('f'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e.fields['f']).toBe('${a}');
   });
 
   it('still expands a written ${name} reference', () => {
     const conf = transformsConf('f', { REGEX: '(?<a>\\S+) (\\S+)', FORMAT: 'f::${a}-$2', WRITE_META: 'true' });
-    const e = applyTransforms([event('x y')], transformsDir('f'), conf, 'index-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event('x y')],
+      { directives: transformsDir('f'), transformsConf: conf, phase: 'index-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e.fields['f']).toBe('x-y');
   });
 });
@@ -752,9 +874,7 @@ describe('propslab#451 — DEST_KEY = _meta replaces what came before it', () =>
   const apply = (format: string, diags: ValidationDiagnostic[] = [], extra: Record<string, string> = {}) =>
     applyTransforms(
       [event(raw)],
-      list,
-      multiTransformsConf(zone, tier(format, extra)),
-      'index-time',
+      { directives: list, transformsConf: multiTransformsConf(zone, tier(format, extra)), phase: 'index-time' },
       runCtx(FIXED_NOW, diags),
     )[0]!;
   const tierStep = (e: SplunkEvent) => e.processingTrace.find((s) => s.processor === 'TRANSFORMS-m:t_tier');
@@ -762,9 +882,7 @@ describe('propslab#451 — DEST_KEY = _meta replaces what came before it', () =>
   it('writes a WRITE_META field to _meta as well as to the event', () => {
     const e = applyTransforms(
       [event(raw)],
-      [classDir('m', 't_zone')],
-      multiTransformsConf(zone),
-      'index-time',
+      { directives: [classDir('m', 't_zone')], transformsConf: multiTransformsConf(zone), phase: 'index-time' },
       runCtx(FIXED_NOW),
     )[0]!;
     expect(e._meta).toEqual({ zone: 'dmz' });
@@ -833,9 +951,7 @@ describe('propslab#451 — DEST_KEY = _meta replaces what came before it', () =>
     const diags: ValidationDiagnostic[] = [];
     applyTransforms(
       [event(raw), event(raw)],
-      list,
-      multiTransformsConf(zone, tier('tier::$1')),
-      'index-time',
+      { directives: list, transformsConf: multiTransformsConf(zone, tier('tier::$1')), phase: 'index-time' },
       runCtx(FIXED_NOW, diags),
     );
     expect(diags.filter((d) => d.code === 'meta-fields-dropped')).toHaveLength(1);
@@ -845,7 +961,11 @@ describe('propslab#451 — DEST_KEY = _meta replaces what came before it', () =>
     const reportDir: ConfDirective[] = [
       { key: 'REPORT-x', value: 't_zone', line: 1, directiveType: 'REPORT', className: 'x' },
     ];
-    const e = applyTransforms([event(raw)], reportDir, multiTransformsConf(zone), 'search-time', runCtx(FIXED_NOW))[0]!;
+    const e = applyTransforms(
+      [event(raw)],
+      { directives: reportDir, transformsConf: multiTransformsConf(zone), phase: 'search-time' },
+      runCtx(FIXED_NOW),
+    )[0]!;
     expect(e.fields['zone']).toBe('dmz');
     expect(e._meta).toEqual({});
   });
