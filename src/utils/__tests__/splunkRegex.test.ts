@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { Regex } from 'pcre2-wasm-utf16';
 import {
   cachedProbeCount,
   cachedRegexCount,
@@ -286,6 +287,16 @@ describe('compiled-pattern cache', () => {
     for (let i = 0; i < REGEX_CACHE_LIMIT + 100; i++) new SplunkRegex(`evict${i}`);
     expect(cachedRegexCount()).toBeLessThanOrEqual(REGEX_CACHE_LIMIT);
     expect(first.exec('first7')?.[1]).toBe('7');
+  });
+
+  it('frees the wasm memory of each pattern that it evicts', () => {
+    const free = vi.spyOn(Regex.prototype, 'free');
+    try {
+      for (let i = 0; i < REGEX_CACHE_LIMIT + 10; i++) new SplunkRegex(`freed${i}`);
+      expect(free.mock.calls.length).toBeGreaterThanOrEqual(10);
+    } finally {
+      free.mockRestore();
+    }
   });
 
   it('compiles each pattern once when a run uses more than 256 of them (propslab#614)', () => {
