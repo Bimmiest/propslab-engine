@@ -98,6 +98,11 @@ interface TransformSite {
   stanzaName: string;
 }
 
+/** A transform whose stanza exists: its site, and the stanza with the `[default]` directives. */
+interface StanzaSite extends TransformSite {
+  stanza: TransformStanza;
+}
+
 /** Where a no-op at `site` is reported: the list directive, naming the stanza. */
 function noOpSite(site: TransformSite) {
   return { directive: `${site.dir.key} → [${site.stanzaName}]`, file: 'props.conf' as const, line: site.dir.line };
@@ -126,19 +131,11 @@ function noteNoOp(run: TransformsRun, state: EventState, site: TransformSite, re
  * same construct: a class's comma-separated rules. Later classes still
  * run; nothing in the spec says a stop reaches across lists.
  */
-function runEvalStanza(
-  run: TransformsRun,
-  state: EventState,
-  site: TransformSite,
-  transformStanza: TransformStanza,
-  ingestEvalDirs: ConfDirective[],
-  skipped: string[],
-): boolean {
+function runEvalStanza(run: TransformsRun, state: EventState, site: StanzaSite, skipped: string[]): boolean {
   if (run.phase !== 'index-time') return false;
-  if (ingestEvalDirs.length > 0) {
-    state.event = applyIngestEval([state.event], ingestEvalDirs, run.ctx)[0] ?? state.event;
-  }
-  const stop = evaluateStopCondition(state.event, transformStanza.directives, run.ctx);
+  // applyIngestEval reads the stanza's effective INGEST_EVAL, and returns the event as it is when there is none.
+  state.event = applyIngestEval([state.event], site.stanza.directives, run.ctx)[0] ?? state.event;
+  const stop = evaluateStopCondition(state.event, site.stanza.directives, run.ctx);
   if (!stop) return false;
   const { listLabel } = site;
   const description = !stop.stop
@@ -157,13 +154,9 @@ function runEvalStanza(
 }
 
 /** The once-per-stanza warnings a matched regex transform can raise before routing. */
-function warnMatched(
-  run: TransformsRun,
-  result: TransformResult,
-  stanzaName: string,
-  transformStanza: TransformStanza,
-): void {
+function warnMatched(run: TransformsRun, site: StanzaSite, result: TransformResult): void {
   const { diagnostics } = run;
+  const { stanzaName } = site;
   // The fields or the DEST_KEY value come from part of the matches, and
   // nothing else on the event says so (propslab#874).
   if (result.limitHit !== undefined) {
@@ -175,24 +168,16 @@ function warnMatched(
         'of its REGEX, so its result is incomplete: it holds only the matches before the limit. ' +
         'Simplify the REGEX, or raise MATCH_LIMIT / DEPTH_LIMIT.',
       file: 'transforms.conf',
-      ...positionOfKeyOrStanza(transformStanza, 'REGEX'),
+      ...positionOfKeyOrStanza(site.stanza, 'REGEX'),
     });
   }
-  if (run.phase === 'index-time') {
-    warnIndexTimeNoWriteMeta(result, stanzaName, transformStanza, diagnostics, warnKey(run, 'noWriteMeta', stanzaName));
-  }
+  if (run.phase === 'index-time') warnIndexTimeNoWriteMeta(run, site, result);
   // applyRegexTransform already ignored DEST_KEY on the search-time pass
   // (it is index-time only); say so, rather than silently applying half
   // the stanza.
   if (run.phase === 'search-time') {
-    warnSearchTimeDestKey(stanzaName, transformStanza, diagnostics, warnKey(run, 'searchTimeDestKey', stanzaName));
-    warnSearchTimeNoFormat(
-      result,
-      stanzaName,
-      transformStanza,
-      diagnostics,
-      warnKey(run, 'searchTimeNoFormat', stanzaName),
-    );
+    warnSearchTimeDestKey(run, site);
+    warnSearchTimeNoFormat(run, site, result);
   }
 }
 
@@ -249,16 +234,10 @@ function cloneEvent(event: SplunkEvent, cloneType: string, processor: string, ph
 }
 
 /** Route a matched transform's result onto the event, tracing and cloning as it says. */
-function applyMatch(
-  run: TransformsRun,
-  state: EventState,
-  site: TransformSite,
-  transformStanza: TransformStanza,
-  result: TransformResult,
-): void {
+function applyMatch(run: TransformsRun, state: EventState, site: StanzaSite, result: TransformResult): void {
   const { phase, diagnostics } = run;
-  const { stanzaName } = site;
-  warnMatched(run, result, stanzaName, transformStanza);
+  const { stanzaName, stanza: transformStanza } = site;
+  warnMatched(run, site, result);
   // An index-time extraction with neither WRITE_META = true nor a
   // DEST_KEY stores nothing in Splunk. The warning above says so, and the
   // preview has to agree with it: showing the fields anyway would make the
@@ -286,20 +265,10 @@ function applyMatch(
       });
     },
   });
-  if (result.destKey === '_raw') {
-    warnRawLoss(beforeRaw, routed._raw, stanzaName, transformStanza, diagnostics, warnKey(run, 'rawLoss', stanzaName));
-  }
+  if (result.destKey === '_raw') warnRawLoss(run, site, { before: beforeRaw, after: routed._raw });
   const metaDropped = droppedMetaFields(state.event, routed);
-  warnMetaReplaced(metaDropped, stanzaName, transformStanza, diagnostics, warnKey(run, 'metaReplaced', stanzaName));
-  if (result.destKey) {
-    warnUnsimulatedDestKey(
-      result.destKey,
-      stanzaName,
-      transformStanza,
-      diagnostics,
-      warnKey(run, 'unknownDestKey', stanzaName),
-    );
-  }
+  warnMetaReplaced(run, site, metaDropped);
+  if (result.destKey) warnUnsimulatedDestKey(run, site, result.destKey);
   // DEST_KEY = _raw overwrites the whole event with the FORMAT output,
   // destroying field values by the same mechanism as SEDCMD. The
   // rewrite is recorded (appendTraceStep) so the same counterfactual
@@ -343,18 +312,11 @@ function writtenFields(
 }
 
 /** Run one REGEX (or DELIMS) transform stanza against the event. */
-function runRegexStanza(
-  run: TransformsRun,
-  state: EventState,
-  site: TransformSite,
-  transformStanza: TransformStanza,
-): void {
+function runRegexStanza(run: TransformsRun, state: EventState, site: StanzaSite): void {
   const { phase, diagnostics } = run;
-  const { stanzaName } = site;
-  const result = applyRegexTransform(
-    state.event,
-    transformStanza,
-    (pattern) => {
+  const { stanzaName, stanza: transformStanza } = site;
+  const result = applyRegexTransform(state.event, transformStanza, {
+    onInvalidRegex: (pattern) => {
       diagnostics.report(warnKey(run, 'invalidRegex', stanzaName), {
         code: 'regex-invalid',
         level: 'warning',
@@ -364,17 +326,15 @@ function runRegexStanza(
       });
     },
     phase,
-    () => run.ctx.explanations.take(noOpDirectiveKey(noOpSite(site))),
-  );
+    mayExplain: () => run.ctx.explanations.take(noOpDirectiveKey(noOpSite(site))),
+  });
 
   // Fires whether or not the transform matched: a DELIMS stanza reached
   // through TRANSFORMS- extracts nothing at all, so `matched` is false and
   // a warning gated on it would never reach the one config that needs it.
-  if (phase === 'index-time') {
-    warnIndexTimeSearchOnlyAttrs(stanzaName, transformStanza, diagnostics, warnKey(run, 'searchOnlyAttrs', stanzaName));
-  }
+  if (phase === 'index-time') warnIndexTimeSearchOnlyAttrs(run, site);
 
-  if (result.matched) applyMatch(run, state, site, transformStanza, result);
+  if (result.matched) applyMatch(run, state, site, result);
   else if (result.noOp) noteNoOp(run, state, site, result.noOp);
 }
 
@@ -412,22 +372,25 @@ function runTransformList(run: TransformsRun, state: EventState, dir: ConfDirect
       noteNoOp(run, state, site, { kind: 'transforms-stanza-missing', name: stanzaName });
       continue;
     }
-    const ingestEvalDirs = transformStanza.directives.filter((d) => d.key === 'INGEST_EVAL');
-    const hasStopCondition = transformStanza.directives.some((d) => d.key === 'STOP_PROCESSING_IF');
-    if (ingestEvalDirs.length > 0 || hasStopCondition) {
-      const skipped = stanzaNames.slice(position + 1);
-      if (runEvalStanza(run, state, site, transformStanza, ingestEvalDirs, skipped)) break;
+    const found: StanzaSite = { ...site, stanza: transformStanza };
+    if (transformStanza.directives.some((d) => d.key === 'INGEST_EVAL' || d.key === 'STOP_PROCESSING_IF')) {
+      if (runEvalStanza(run, state, found, stanzaNames.slice(position + 1))) break;
       continue;
     }
-    runRegexStanza(run, state, site, transformStanza);
+    runRegexStanza(run, state, found);
   }
+}
+
+/** One pass of the transform lists: the props directives that name them, the stanzas, and the phase. */
+export interface TransformsPass {
+  directives: ConfDirective[];
+  transformsConf: ParsedConf;
+  phase: Phase;
 }
 
 export function applyTransforms(
   events: SplunkEvent[],
-  directives: ConfDirective[],
-  transformsConf: ParsedConf,
-  phase: Phase,
+  { directives, transformsConf, phase }: TransformsPass,
   /** `ctx.now` is what INGEST_EVAL's now()/time() read. */
   ctx: RunContext,
 ): SplunkEvent[] {
@@ -467,18 +430,13 @@ function stanzaWritesMeta(transformStanza: ParsedConf['stanzas'][number]): boole
  * index time (index-time field extraction requires WRITE_META), so a config that
  * "works" in the preview would ship dead. Fires at most once per stanza.
  */
-function warnIndexTimeNoWriteMeta(
-  result: { fields: Record<string, string | string[]>; destKey?: string },
-  stanzaName: string,
-  transformStanza: ParsedConf['stanzas'][number],
-  diagnostics: DiagnosticsCollector,
-  key: string,
-): void {
+function warnIndexTimeNoWriteMeta(run: TransformsRun, site: StanzaSite, result: TransformResult): void {
+  const { stanzaName, stanza: transformStanza } = site;
   // Only a concern when the transform produced fields and did not route anywhere.
   if (result.destKey || Object.keys(result.fields).length === 0) return;
   if (stanzaWritesMeta(transformStanza)) return;
 
-  diagnostics.report(key, {
+  run.diagnostics.report(warnKey(run, 'noWriteMeta', stanzaName), {
     code: 'transform-no-write-meta',
     level: 'warning',
     message:
@@ -501,17 +459,13 @@ function warnIndexTimeNoWriteMeta(
  */
 const SEARCH_TIME_ONLY_ATTRS = ['DELIMS', 'FIELDS', 'MV_ADD', 'CLEAN_KEYS', 'KEEP_EMPTY_VALS'];
 
-function warnIndexTimeSearchOnlyAttrs(
-  stanzaName: string,
-  transformStanza: ParsedConf['stanzas'][number],
-  diagnostics: DiagnosticsCollector,
-  key: string,
-): void {
+function warnIndexTimeSearchOnlyAttrs(run: TransformsRun, site: StanzaSite): void {
+  const { stanzaName, stanza: transformStanza } = site;
   const present = SEARCH_TIME_ONLY_ATTRS.filter((attr) => transformStanza.directives.some((d) => d.key === attr));
   if (present.length === 0) return;
 
   const hasDelims = present.includes('DELIMS');
-  diagnostics.report(key, {
+  run.diagnostics.report(warnKey(run, 'searchOnlyAttrs', stanzaName), {
     code: 'setting-inert-in-phase',
     level: 'warning',
     message:
@@ -531,16 +485,12 @@ function warnIndexTimeSearchOnlyAttrs(
  * defines DEST_KEY as having no meaning. Splunk performs the field extraction
  * and ignores the routing; say so rather than silently dropping half the stanza.
  */
-function warnSearchTimeDestKey(
-  stanzaName: string,
-  transformStanza: ParsedConf['stanzas'][number],
-  diagnostics: DiagnosticsCollector,
-  key: string,
-): void {
-  const destKeyDir = effectiveDirective(transformStanza.directives, 'DEST_KEY');
+function warnSearchTimeDestKey(run: TransformsRun, site: StanzaSite): void {
+  const { stanzaName } = site;
+  const destKeyDir = effectiveDirective(site.stanza.directives, 'DEST_KEY');
   if (!destKeyDir) return;
   const destKey = destKeyDir.value.trim();
-  diagnostics.report(key, {
+  run.diagnostics.report(warnKey(run, 'searchTimeDestKey', stanzaName), {
     code: 'setting-inert-in-phase',
     level: 'warning',
     message:
@@ -559,13 +509,8 @@ function warnSearchTimeDestKey(
  * Splunk, and the most likely cause is a config written with the index-time
  * default in mind.
  */
-function warnSearchTimeNoFormat(
-  result: { fields: Record<string, string | string[]> },
-  stanzaName: string,
-  transformStanza: ParsedConf['stanzas'][number],
-  diagnostics: DiagnosticsCollector,
-  key: string,
-): void {
+function warnSearchTimeNoFormat(run: TransformsRun, site: StanzaSite, result: TransformResult): void {
+  const { stanzaName, stanza: transformStanza } = site;
   if (Object.keys(result.fields).length > 0) return;
   const has = (attr: string) => transformStanza.directives.some((d) => d.key === attr);
   if (has('FORMAT') || has('DELIMS')) return;
@@ -573,7 +518,7 @@ function warnSearchTimeNoFormat(
   // `fields` empty; that is data, not config, so stay quiet for it.
   const regex = effectiveDirective(transformStanza.directives, 'REGEX')?.value ?? '';
   if (/\(\?P?<(?![=!])/.test(regex)) return;
-  diagnostics.report(key, {
+  run.diagnostics.report(warnKey(run, 'searchTimeNoFormat', stanzaName), {
     code: 'report-no-format',
     level: 'warning',
     message:
@@ -593,16 +538,14 @@ function warnSearchTimeNoFormat(
  * routing effect, and the router leaves the event alone for it, so a second,
  * runtime warning could only repeat or contradict that one. Fires once per stanza.
  */
-function warnUnsimulatedDestKey(
-  destKey: string,
-  stanzaName: string,
-  transformStanza: ParsedConf['stanzas'][number],
-  diagnostics: DiagnosticsCollector,
-  key: string,
-): void {
+function warnUnsimulatedDestKey(run: TransformsRun, site: StanzaSite, destKey: string): void {
+  const { diagnostics } = run;
+  const { stanzaName, stanza: transformStanza } = site;
   // Mirror the router's _MetaData:→MetaData: alias normalisation before comparing.
   const normalized = normaliseDestKey(destKey);
-  if (!VALID_UNSIMULATED_DEST_KEYS.has(normalized) || !diagnostics.once(key)) return;
+  if (!VALID_UNSIMULATED_DEST_KEYS.has(normalized) || !diagnostics.once(warnKey(run, 'unknownDestKey', stanzaName))) {
+    return;
+  }
 
   const line = effectiveDirective(transformStanza.directives, 'DEST_KEY')?.line ?? transformStanza.lineRange.start;
   diagnostics.push({
@@ -619,15 +562,10 @@ function warnUnsimulatedDestKey(
  * fields an earlier transform wrote — the spec calls DEST_KEY = _meta "not
  * recommended" for exactly this reason. Fires at most once per stanza.
  */
-function warnMetaReplaced(
-  dropped: string[],
-  stanzaName: string,
-  transformStanza: ParsedConf['stanzas'][number],
-  diagnostics: DiagnosticsCollector,
-  key: string,
-): void {
+function warnMetaReplaced(run: TransformsRun, site: StanzaSite, dropped: string[]): void {
+  const { stanzaName } = site;
   if (dropped.length === 0) return;
-  diagnostics.report(key, {
+  run.diagnostics.report(warnKey(run, 'metaReplaced', stanzaName), {
     code: 'meta-fields-dropped',
     level: 'warning',
     message:
@@ -635,7 +573,7 @@ function warnMetaReplaced(
       `(${dropped.join(', ')}). Start FORMAT with $0 to keep them, or set WRITE_META = true in place of ` +
       'DEST_KEY = _meta, which appends.',
     file: 'transforms.conf',
-    ...positionOfKeyOrStanza(transformStanza, 'FORMAT'),
+    ...positionOfKeyOrStanza(site.stanza, 'FORMAT'),
   });
 }
 
@@ -644,19 +582,13 @@ function warnMetaReplaced(
  * classic footgun where FORMAT captures only part of the line and the rest is
  * lost. Fires at most once per stanza.
  */
-function warnRawLoss(
-  beforeRaw: string,
-  afterRaw: string,
-  stanzaName: string,
-  transformStanza: ParsedConf['stanzas'][number],
-  diagnostics: DiagnosticsCollector,
-  key: string,
-): void {
-  const origLen = beforeRaw.length;
-  const dropped = origLen - afterRaw.length;
+function warnRawLoss(run: TransformsRun, site: StanzaSite, raw: { before: string; after: string }): void {
+  const { stanzaName } = site;
+  const origLen = raw.before.length;
+  const dropped = origLen - raw.after.length;
   if (origLen === 0 || dropped <= 0 || dropped / origLen <= RAW_LOSS_THRESHOLD) return;
 
-  diagnostics.report(key, {
+  run.diagnostics.report(warnKey(run, 'rawLoss', stanzaName), {
     code: 'raw-text-dropped',
     level: 'warning',
     message:
@@ -665,6 +597,6 @@ function warnRawLoss(
       'FORMAT does not reproduce is discarded. To keep the surrounding text, capture the whole line ' +
       '(e.g. REGEX = (.*?)(secret)(.*), FORMAT = $1XXXX$3) or use SEDCMD to substitute in place.',
     file: 'transforms.conf',
-    ...positionOfKeyOrStanza(transformStanza, 'DEST_KEY'),
+    ...positionOfKeyOrStanza(site.stanza, 'DEST_KEY'),
   });
 }

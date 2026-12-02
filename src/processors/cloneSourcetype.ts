@@ -72,7 +72,7 @@ export function applyCloneIndexTime(
 
     const directives = mergeDirectives(matchStanzas(propsConf.stanzas, clone.metadata));
     let out = applySedCommands([clone], directives, ctx);
-    out = applyTransforms(out, directives, transformsConf, 'index-time', ctx);
+    out = applyTransforms(out, { directives, transformsConf, phase: 'index-time' }, ctx);
 
     // applyTransforms returns the clone first and any clones IT emitted after.
     const [processed, ...grandchildren] = out;

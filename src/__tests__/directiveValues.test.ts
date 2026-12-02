@@ -128,7 +128,7 @@ describe('WRITE_META, REPEAT_MATCH, MV_ADD and JSON_TRIM_BRACES_IN_ARRAY_NAMES a
 
   it('MV_ADD = 1 keeps later search-time values', () => {
     const s = stanza('t', { REGEX: '(\\d)', FORMAT: 'n::$1', MV_ADD: '1' });
-    expect(applyRegexTransform(event('1 2'), s, undefined, 'search-time').fields).toEqual({ n: ['1', '2'] });
+    expect(applyRegexTransform(event('1 2'), s, { phase: 'search-time' }).fields).toEqual({ n: ['1', '2'] });
   });
 
   it('JSON_TRIM_BRACES_IN_ARRAY_NAMES = yes strips the {} marker', () => {
@@ -166,7 +166,7 @@ describe('default-true settings accept every false spelling (was: exactly "false
 
   it.each(['no', 'f'])('CLEAN_KEYS = %s leaves a key uncleaned', (v) => {
     const s = stanza('raw', { REGEX: '([\\w.\\-]+)=(\\w+)', FORMAT: '$1::$2', CLEAN_KEYS: v });
-    expect(applyRegexTransform(event('my.odd-key=value'), s, undefined, 'search-time').fields).toEqual({
+    expect(applyRegexTransform(event('my.odd-key=value'), s, { phase: 'search-time' }).fields).toEqual({
       'my.odd-key': 'value',
     });
   });
@@ -312,7 +312,7 @@ describe('every boolean directive follows one rule (propslab#473)', () => {
       ),
     ).toHaveLength(1);
     const s = stanza('raw', { REGEX: '([\\w.\\-]+)=(\\w+)', FORMAT: '$1::$2', CLEAN_KEYS: 'nope' });
-    expect(applyRegexTransform(event('my.odd-key=value'), s, undefined, 'search-time').fields).toEqual({
+    expect(applyRegexTransform(event('my.odd-key=value'), s, { phase: 'search-time' }).fields).toEqual({
       'my.odd-key': 'value',
     });
     // SHOULD_LINEMERGE, whatever the structured-format default would have been.

@@ -34,6 +34,16 @@ type Stage = (batch: SplunkEvent[], ctx: RunContext) => SplunkEvent[];
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Unknown error');
 
 /**
+ * The run a stage reports into, the file that its failure names (props.conf
+ * when absent), and its shape (per event when absent).
+ */
+interface StageOptions {
+  ctx: RunContext;
+  file?: ValidationDiagnostic['file'];
+  shape?: 'per-event' | 'batch';
+}
+
+/**
  * Run one stage so that a throw degrades to a diagnostic rather than failing
  * the run.
  *
@@ -52,14 +62,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Unkno
  * and every stage after it passes its events through unrun.
  * See https://github.com/Bimmiest/propslab/blob/main/docs/adr/0019-a-run-stops-at-its-time-budget.md.
  */
-function safeProcessor(
-  name: RunStage,
-  events: SplunkEvent[],
-  fn: Stage,
-  ctx: RunContext,
-  file: ValidationDiagnostic['file'] = 'props.conf',
-  shape: 'per-event' | 'batch' = 'per-event',
-): SplunkEvent[] {
+function safeProcessor(name: RunStage, events: SplunkEvent[], fn: Stage, options: StageOptions): SplunkEvent[] {
+  const { ctx, file = 'props.conf', shape = 'per-event' } = options;
   if (Date.now() > ctx.deadline) return stopped(name, events, ctx, file);
   ctx.onStage?.(name, events.length);
   const { diagnostics } = ctx;
@@ -229,28 +233,20 @@ function runIndexTime(rawData: string, run: PipelineRun): SplunkEvent[] {
   // SHOULD_LINEMERGE default INDEXED_EXTRACTIONS implies (see
   // https://github.com/Bimmiest/propslab/blob/main/docs/adr/0008-structured-formats-default-line-merging-off.md). With nothing
   // broken there are no events to carry forward, so the fallback is empty.
-  let events = safeProcessor(
-    'LINE_BREAKER',
-    [],
-    (_, c) => breakLines(rawData, directives, run.effectiveMetadata, c),
+  let events = safeProcessor('LINE_BREAKER', [], (_, c) => breakLines(rawData, directives, run.effectiveMetadata, c), {
     ctx,
-    'props.conf',
-    'batch',
-  );
+    shape: 'batch',
+  });
 
   // Stage 2: Truncation
-  events = safeProcessor('TRUNCATE', events, (batch, c) => truncateEvents(batch, directives, c), ctx);
+  events = safeProcessor('TRUNCATE', events, (batch, c) => truncateEvents(batch, directives, c), { ctx });
 
   // Stage 3: Timestamp extraction. Batch-shaped: an event with no timestamp
   // inherits the previous event's.
-  events = safeProcessor(
-    'Timestamp',
-    events,
-    (batch, c) => extractTimestamps(batch, directives, c),
+  events = safeProcessor('Timestamp', events, (batch, c) => extractTimestamps(batch, directives, c), {
     ctx,
-    'props.conf',
-    'batch',
-  );
+    shape: 'batch',
+  });
 
   // Stage 4: Indexed extractions. Batch-shaped: CSV's header row names the
   // fields of every row after it. The XML modes catch per event themselves.
@@ -260,19 +256,19 @@ function runIndexTime(rawData: string, run: PipelineRun): SplunkEvent[] {
     'INDEXED_EXTRACTIONS',
     events,
     (batch, c) => applyIndexedExtractions(batch, directives, c, rawData),
-    ctx,
-    'props.conf',
-    'batch',
+    { ctx, shape: 'batch' },
   );
 
   // Stage 3, continued: ROUTE_EVENTS_OLDER_THAN — the spec runs the age test "after
   // timestamp extraction", and for structured data TIMESTAMP_FIELDS, read by the
   // indexed extractions, is that extraction (propslab#557). So it reads the _time the
   // event ends up with, before any index-time transform can rewrite it.
-  events = safeProcessor('ROUTE_EVENTS_OLDER_THAN', events, (batch, c) => routeEventsByAge(batch, directives, c), ctx);
+  events = safeProcessor('ROUTE_EVENTS_OLDER_THAN', events, (batch, c) => routeEventsByAge(batch, directives, c), {
+    ctx,
+  });
 
   // Stage 5: SEDCMD
-  events = safeProcessor('SEDCMD', events, (batch, c) => applySedCommands(batch, directives, c), ctx);
+  events = safeProcessor('SEDCMD', events, (batch, c) => applySedCommands(batch, directives, c), { ctx });
 
   // Stage 6: Index-time TRANSFORMS — regex transforms, DEST_KEY routing, and
   // INGEST_EVAL / STOP_PROCESSING_IF stanzas are all applied here, interleaved
@@ -283,9 +279,8 @@ function runIndexTime(rawData: string, run: PipelineRun): SplunkEvent[] {
   events = safeProcessor(
     'TRANSFORMS',
     events,
-    (batch, c) => applyTransforms(batch, directives, transformsConf, 'index-time', c),
-    ctx,
-    'transforms.conf',
+    (batch, c) => applyTransforms(batch, { directives, transformsConf, phase: 'index-time' }, c),
+    { ctx, file: 'transforms.conf' },
   );
 
   // Stage 7: CLONE_SOURCETYPE copies get the SEDCMD and TRANSFORMS of the
@@ -294,14 +289,13 @@ function runIndexTime(rawData: string, run: PipelineRun): SplunkEvent[] {
     'CLONE_SOURCETYPE',
     events,
     (batch, c) => applyCloneIndexTime(batch, propsConf, transformsConf, c),
-    ctx,
-    'transforms.conf',
+    { ctx, file: 'transforms.conf' },
   );
 
   // Stage 8: ANNOTATE_PUNCT — the annotation processor runs after regex
   // replacement, so the punct signature reflects _raw as indexed (post-SEDCMD,
   // post-transforms), not as ingested.
-  return safeProcessor('ANNOTATE_PUNCT', events, (batch, c) => annotatePunct(batch, directives, c), ctx);
+  return safeProcessor('ANNOTATE_PUNCT', events, (batch, c) => annotatePunct(batch, directives, c), { ctx });
 }
 
 /**
@@ -318,22 +312,21 @@ function runSearchTimeStages(
 ): SplunkEvent[] {
   const { transformsConf } = run;
   // Stage 10: EXTRACT (inline field extraction)
-  let ev = safeProcessor('EXTRACT', events, (batch, c) => extractFields(batch, directives, c), ctx);
+  let ev = safeProcessor('EXTRACT', events, (batch, c) => extractFields(batch, directives, c), { ctx });
   // Stage 11: Search-time REPORT transforms (run BEFORE automatic KV — Splunk's
   // documented order is inline EXTRACT → REPORT field transforms → automatic KV).
   ev = safeProcessor(
     'REPORT',
     ev,
-    (batch, c) => applyTransforms(batch, directives, transformsConf, 'search-time', c),
-    ctx,
-    'transforms.conf',
+    (batch, c) => applyTransforms(batch, { directives, transformsConf, phase: 'search-time' }, c),
+    { ctx, file: 'transforms.conf' },
   );
   // Stage 12: KV_MODE (automatic key-value extraction)
-  ev = safeProcessor('KV_MODE', ev, (batch, c) => applyKvMode(batch, directives, c), ctx);
+  ev = safeProcessor('KV_MODE', ev, (batch, c) => applyKvMode(batch, directives, c), { ctx });
   // Stage 13: FIELDALIAS
-  ev = safeProcessor('FIELDALIAS', ev, (batch, c) => applyFieldAliases(batch, directives, c), ctx);
+  ev = safeProcessor('FIELDALIAS', ev, (batch, c) => applyFieldAliases(batch, directives, c), { ctx });
   // Stage 14: EVAL (calculated fields)
-  ev = safeProcessor('EVAL', ev, (batch, c) => applyEvalExpressions(batch, directives, c), ctx);
+  ev = safeProcessor('EVAL', ev, (batch, c) => applyEvalExpressions(batch, directives, c), { ctx });
   // Not a Splunk stage, so it has no number: attribute index-time `_raw`
   // rewrites (SEDCMD, DEST_KEY = _raw) to the fields whose extracted value they
   // changed or destroyed. Runs last because it replays search-time extraction
@@ -343,7 +336,7 @@ function runSearchTimeStages(
     'SEDCMD attribution',
     ev,
     (batch, c) => attributeRawMutations(batch, () => directives, transformsConf, c),
-    ctx,
+    { ctx },
   );
 }
 

@@ -19,7 +19,7 @@ function stanza(directives: Record<string, string>, name = 't'): ConfStanza {
   };
 }
 
-const searchTime = (ev: SplunkEvent, s: ConfStanza) => applyRegexTransform(ev, s, undefined, 'search-time');
+const searchTime = (ev: SplunkEvent, s: ConfStanza) => applyRegexTransform(ev, s, { phase: 'search-time' });
 
 describe('LOOKAHEAD', () => {
   const late = 'x'.repeat(20) + 'id=7';
@@ -61,7 +61,7 @@ describe('LOOKAHEAD', () => {
 describe('why a transform did nothing', () => {
   it('reports a REGEX that will not compile, and tells the caller which', () => {
     const onInvalid = vi.fn();
-    const r = applyRegexTransform(event('a'), stanza({ REGEX: '  (unclosed' }), onInvalid);
+    const r = applyRegexTransform(event('a'), stanza({ REGEX: '  (unclosed' }), { onInvalidRegex: onInvalid });
     expect(onInvalid).toHaveBeenCalledWith('(unclosed');
     expect(r.matched).toBe(false);
     expect(r.noOp?.kind).toBe('regex-invalid');

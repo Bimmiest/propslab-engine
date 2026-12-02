@@ -45,9 +45,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       twoEvents(),
-      [transforms('bad1, bad2')],
-      conf(stanza('bad1', { REGEX: '(x' }), stanza('bad2', { REGEX: '(y' })),
-      'index-time',
+      {
+        directives: [transforms('bad1, bad2')],
+        transformsConf: conf(stanza('bad1', { REGEX: '(x' }), stanza('bad2', { REGEX: '(y' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     expect(d.map((x) => x.message.match(/^Transform "(\w+)" was skipped/)?.[1])).toEqual(['bad1', 'bad2']);
@@ -57,9 +59,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       twoEvents(),
-      [transforms('t1,t2')],
-      conf(stanza('t1', { REGEX: 'a=(?<a>\\d)' }), stanza('t2', { REGEX: 'b=(?<b>\\d)' })),
-      'index-time',
+      {
+        directives: [transforms('t1,t2')],
+        transformsConf: conf(stanza('t1', { REGEX: 'a=(?<a>\\d)' }), stanza('t2', { REGEX: 'b=(?<b>\\d)' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     const hits = d.filter((x) => x.code === 'transform-no-write-meta');
@@ -70,9 +74,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       twoEvents(),
-      [transforms('t')],
-      conf(stanza('t', { REGEX: 'a=(?<a>\\d)', WRITE_META: 'true', MV_ADD: 'true' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=(?<a>\\d)', WRITE_META: 'true', MV_ADD: 'true' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     const hits = d.filter((x) => x.code === 'setting-inert-in-phase');
@@ -89,9 +95,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       [event('a=1')],
-      [transforms('t')],
-      conf(stanza('t', { DELIMS: '=', FIELDS: 'a' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { DELIMS: '=', FIELDS: 'a' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     const hit = d.find((x) => x.code === 'setting-inert-in-phase')!;
@@ -105,9 +113,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       twoEvents(),
-      [report('t')],
-      conf(stanza('t', { REGEX: 'a=(?<a>\\d)', DEST_KEY: '  _meta  ' })),
-      'search-time',
+      {
+        directives: [report('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=(?<a>\\d)', DEST_KEY: '  _meta  ' })),
+        phase: 'search-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     const hits = d.filter((x) => x.code === 'setting-inert-in-phase');
@@ -119,9 +129,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       twoEvents(),
-      [report('t1,t2')],
-      conf(stanza('t1', { REGEX: 'a=(\\d)' }), stanza('t2', { REGEX: 'b=(\\d)' })),
-      'search-time',
+      {
+        directives: [report('t1,t2')],
+        transformsConf: conf(stanza('t1', { REGEX: 'a=(\\d)' }), stanza('t2', { REGEX: 'b=(\\d)' })),
+        phase: 'search-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     const hits = d.filter((x) => x.code === 'report-no-format');
@@ -132,9 +144,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       twoEvents(),
-      [transforms('t')],
-      conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: '$1', DEST_KEY: '_TCP_ROUTING' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: '$1', DEST_KEY: '_TCP_ROUTING' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     const hits = d.filter((x) => x.code === 'dest-key-not-simulated');
@@ -146,7 +160,11 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
 describe('the no-FORMAT warning at search time stays quiet when', () => {
   const quiet = (directives: Record<string, string>) => {
     const d: ValidationDiagnostic[] = [];
-    applyTransforms([event('a=1')], [report('t')], conf(stanza('t', directives)), 'search-time', runCtx(FIXED_NOW, d));
+    applyTransforms(
+      [event('a=1')],
+      { directives: [report('t')], transformsConf: conf(stanza('t', directives)), phase: 'search-time' },
+      runCtx(FIXED_NOW, d),
+    );
     return d.filter((x) => x.code === 'report-no-format');
   };
 
@@ -161,9 +179,11 @@ describe('the DEST_KEY = _raw data-loss warning', () => {
     const d: ValidationDiagnostic[] = [];
     applyTransforms(
       Array.from({ length: events }, () => event(raw)),
-      [transforms('m')],
-      conf(stanza('m', { REGEX: regex, FORMAT: format, DEST_KEY: '_raw' })),
-      'index-time',
+      {
+        directives: [transforms('m')],
+        transformsConf: conf(stanza('m', { REGEX: regex, FORMAT: format, DEST_KEY: '_raw' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW, d),
     );
     return d.filter((x) => x.code === 'raw-text-dropped');
@@ -193,16 +213,22 @@ describe('what applyTransforms leaves on the event', () => {
   it('returns the input untouched when no directive applies to the phase', () => {
     const events = [event('a=1')];
     expect(
-      applyTransforms(events, [report('t')], conf(stanza('t', { REGEX: 'a' })), 'index-time', runCtx(FIXED_NOW)),
+      applyTransforms(
+        events,
+        { directives: [report('t')], transformsConf: conf(stanza('t', { REGEX: 'a' })), phase: 'index-time' },
+        runCtx(FIXED_NOW),
+      ),
     ).toBe(events);
   });
 
   it('skips blank entries in a comma-separated list rather than reporting a missing stanza', () => {
     const [e] = applyTransforms(
       [event('zzz')],
-      [transforms(' , t ,,')],
-      conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
-      'index-time',
+      {
+        directives: [transforms(' , t ,,')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(e!.noOps).toHaveLength(1);
@@ -212,9 +238,11 @@ describe('what applyTransforms leaves on the event', () => {
   it('carries no noOps key when every transform had an effect', () => {
     const [e] = applyTransforms(
       [event('a=1')],
-      [transforms('t')],
-      conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(e).not.toHaveProperty('noOps');
@@ -223,9 +251,11 @@ describe('what applyTransforms leaves on the event', () => {
   it('describes a matched transform that extracted nothing', () => {
     const [e] = applyTransforms(
       [event('a=1')],
-      [transforms('t')],
-      conf(stanza('t', { REGEX: 'a=\\d', WRITE_META: 'true' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=\\d', WRITE_META: 'true' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(e!.processingTrace.at(-1)!.description).toBe('Transform matched; it extracted no fields');
@@ -234,9 +264,11 @@ describe('what applyTransforms leaves on the event', () => {
   it('describes a CLONE_SOURCETYPE stanza by what it does, with the name trimmed', () => {
     const out = applyTransforms(
       [event('a=1')],
-      [transforms('t')],
-      conf(stanza('t', { REGEX: 'a=\\d', CLONE_SOURCETYPE: '  copy  ' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=\\d', CLONE_SOURCETYPE: '  copy  ' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(out).toHaveLength(2);
@@ -249,9 +281,11 @@ describe('what applyTransforms leaves on the event', () => {
   it('emits exactly one event when nothing was cloned', () => {
     const out = applyTransforms(
       [event('a=1'), event('a=2')],
-      [transforms('t')],
-      conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(out).toHaveLength(2);
@@ -262,9 +296,14 @@ describe('STOP_PROCESSING_IF trace wording', () => {
   it('says so when no rule follows the stop in its list', () => {
     const [e] = applyTransforms(
       [event('a')],
-      [transforms('a, stop')],
-      conf(stanza('a', { REGEX: 'a', WRITE_META: 'true' }), stanza('stop', { STOP_PROCESSING_IF: 'true()' })),
-      'index-time',
+      {
+        directives: [transforms('a, stop')],
+        transformsConf: conf(
+          stanza('a', { REGEX: 'a', WRITE_META: 'true' }),
+          stanza('stop', { STOP_PROCESSING_IF: 'true()' }),
+        ),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(e!.processingTrace.at(-1)!.description).toBe(
@@ -275,9 +314,14 @@ describe('STOP_PROCESSING_IF trace wording', () => {
   it('names the rules it skipped', () => {
     const [e] = applyTransforms(
       [event('a')],
-      [transforms('stop, a')],
-      conf(stanza('a', { REGEX: 'a', WRITE_META: 'true' }), stanza('stop', { STOP_PROCESSING_IF: 'true()' })),
-      'index-time',
+      {
+        directives: [transforms('stop, a')],
+        transformsConf: conf(
+          stanza('a', { REGEX: 'a', WRITE_META: 'true' }),
+          stanza('stop', { STOP_PROCESSING_IF: 'true()' }),
+        ),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(e!.processingTrace.at(-1)!.description).toBe(
@@ -288,9 +332,11 @@ describe('STOP_PROCESSING_IF trace wording', () => {
   it('does not treat a plain regex stanza as an INGEST_EVAL one', () => {
     const [e] = applyTransforms(
       [event('a=1')],
-      [transforms('t')],
-      conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
-      'index-time',
+      {
+        directives: [transforms('t')],
+        transformsConf: conf(stanza('t', { REGEX: 'a=(\\d)', FORMAT: 'a::$1', WRITE_META: 'true' })),
+        phase: 'index-time',
+      },
       runCtx(FIXED_NOW),
     );
     expect(e!.fields).toEqual({ a: '1' });

@@ -38,16 +38,7 @@
       "no-restricted-syntax": 2
     },
     "src/pipeline.ts": {
-      "max-params": 2
-    },
-    "src/processors/rawMutationAttribution.ts": {
       "max-params": 1
-    },
-    "src/processors/transformsProcessor.ts": {
-      "max-params": 8
-    },
-    "src/transforms/regexTransform.ts": {
-      "max-params": 2
     },
     "src/utils/__tests__/fieldRef.test.ts": {
       "no-restricted-syntax": 1
