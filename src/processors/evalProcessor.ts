@@ -5,7 +5,7 @@ import { atDirective } from '../parser/provenance';
 import { BOOLEAN_ASSIGNMENT_ERROR, type EvalValue } from './eval/values';
 import { type Node, parseExpression } from './eval/parser';
 import { evalNode } from './eval/evaluator';
-import { regexFailureMessage, regexLimitMessage } from './eval/builtinShared';
+import { regexFailureMessage, regexFailureReason, regexLimitMessage } from './eval/builtinShared';
 import type { RunContext, DiagnosticSink } from '../runContext';
 import { RegexDeadlineError } from '../utils/splunkRegex';
 
@@ -15,7 +15,7 @@ import { RegexDeadlineError } from '../utils/splunkRegex';
 // two exports below are re-exported so INGEST_EVAL and STOP_PROCESSING_IF keep
 // importing them from here.
 export { evaluateExpression } from './eval/evaluator';
-export { regexFailureMessage, regexLimitMessage };
+export { regexFailureMessage, regexFailureReason, regexLimitMessage };
 
 /**
  * Hint for the common mistake of referencing a nested JSON field unquoted: the
@@ -91,6 +91,7 @@ class EvalReporter {
       file: 'props.conf',
       ...atDirective(dir),
       directiveKey: dir.key,
+      reason: regexFailureReason(pattern),
     });
   }
 
@@ -122,6 +123,8 @@ class EvalReporter {
       file: 'props.conf',
       ...atDirective(dir),
       directiveKey: dir.key,
+      field: fieldName,
+      reason: msg,
     });
   }
 }

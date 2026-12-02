@@ -8,6 +8,13 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Added
+
+- A diagnostic carries its data in fields, so a caller does not read the
+  message for it: `reason`, `count`, `value`, `field` and `stage`.
+  [docs/api.md](docs/api.md#diagnostics) says which codes set each one
+  ([#11](https://github.com/Bimmiest/propslab-engine/issues/11)).
+
 ## 0.5.1 — 2026-12-02
 
 ### Changed

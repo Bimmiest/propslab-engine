@@ -29,10 +29,14 @@ const REGEX_FAILURE_RESULT: Readonly<Record<string, string>> = {
   mvfind: 'evaluated to null',
 };
 
+/** PCRE2's reason that `pattern` does not compile. */
+export function regexFailureReason(pattern: string): string {
+  return validateRegex(pattern) ?? 'invalid regex';
+}
+
 /** The shared tail of an eval regex-failure warning, for EVAL- and INGEST_EVAL alike. */
 export function regexFailureMessage(fn: string, pattern: string): string {
-  const why = validateRegex(pattern) ?? 'invalid regex';
-  return `${fn}() pattern "${pattern}" could not be compiled (${why}), so it ${REGEX_FAILURE_RESULT[fn] ?? 'failed'}.`;
+  return `${fn}() pattern "${pattern}" could not be compiled (${regexFailureReason(pattern)}), so it ${REGEX_FAILURE_RESULT[fn] ?? 'failed'}.`;
 }
 
 /** The shared tail of a warning for an eval regex scan that stopped at a limit. */

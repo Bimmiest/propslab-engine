@@ -170,6 +170,7 @@ describe('the regex-valued attributes', () => {
         file: 'props.conf',
         line: 1,
         directiveKey: key,
+        reason: validateRegex('('),
       },
     ]);
   });

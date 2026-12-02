@@ -56,10 +56,14 @@ describe('safeProcessor', () => {
 
     const errors = diagnostics.filter((d) => d.level === 'error');
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ code: 'processor-failed', file: 'raw', line: 2 });
-    expect(errors[0]!.message).toBe(
-      'Processor "FIELDALIAS" failed on 1 event, which passes through it unchanged (alias boom).',
-    );
+    expect(errors[0]).toMatchObject({
+      code: 'processor-failed',
+      file: 'raw',
+      line: 2,
+      stage: 'FIELDALIAS',
+      count: 1,
+      reason: 'alias boom',
+    });
   });
 
   it('does not repeat what the failed attempt already reported', () => {
@@ -71,8 +75,7 @@ describe('safeProcessor', () => {
     const { diagnostics } = run('user=a boom\nuser=b boom\nuser=c');
     const errors = diagnostics.filter((d) => d.level === 'error');
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ code: 'processor-failed', file: 'raw', line: 1 });
-    expect(errors[0]!.message).toContain('failed on 2 events, which pass through it unchanged');
+    expect(errors[0]).toMatchObject({ code: 'processor-failed', file: 'raw', line: 1, stage: 'FIELDALIAS', count: 2 });
   });
 
   it('reports a one-event failure as before in per-event mode', () => {
@@ -85,6 +88,8 @@ describe('safeProcessor', () => {
         level: 'error',
         message: 'Processor "FIELDALIAS" failed: alias boom',
         file: 'props.conf',
+        stage: 'FIELDALIAS',
+        reason: 'alias boom',
       },
     ]);
   });
@@ -101,6 +106,8 @@ describe('safeProcessor', () => {
         level: 'error',
         message: 'Processor "Timestamp" failed: timestamp boom',
         file: 'props.conf',
+        stage: 'Timestamp',
+        reason: 'timestamp boom',
       },
     ]);
   });

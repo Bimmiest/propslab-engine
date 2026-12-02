@@ -269,6 +269,7 @@ describe('applyFieldAliases — diagnostics', () => {
         line: 1,
         directiveKey: 'FIELDALIAS-a',
         suggestion: "Use 'event.f' instead of event.f.",
+        field: 'event.f',
       },
     ]);
   });

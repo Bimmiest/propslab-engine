@@ -45,5 +45,6 @@ export function fieldQuotingWarning(dir: ConfDirective, bareName: string, reason
     ...atDirective(dir),
     directiveKey: dir.key,
     suggestion: `Use '${bareName}' instead of ${bareName}.`,
+    field: bareName,
   };
 }

@@ -128,13 +128,15 @@ function warnUncompilableBreakPattern(
   diagnostics?: DiagnosticSink,
 ): void {
   if (!diagnostics || pattern === undefined) return;
+  const reason = validateRegex(pattern) ?? 'invalid regex';
   diagnostics.push({
     code: 'regex-invalid',
     level: 'warning',
-    message: `${key} pattern (${pattern}) does not compile (${validateRegex(pattern) ?? 'invalid regex'}). The option was ignored, so events were broken as if it were not set.`,
+    message: `${key} pattern (${pattern}) does not compile (${reason}). The option was ignored, so events were broken as if it were not set.`,
     file: 'props.conf',
     ...atDirective(effectiveDirective(directives, key)),
     directiveKey: key,
+    reason,
   });
 }
 
@@ -180,15 +182,16 @@ function resolveLineBreaker(
   // parentheses would send them the wrong way. The group check only makes
   // sense for a pattern that compiled.
   if (compiled === null) {
+    const reason = validateRegex(declared) ?? 'invalid regex';
     diagnostics?.push({
       code: 'regex-invalid',
       level: 'warning',
       message:
-        `LINE_BREAKER pattern (${declared}) does not compile (${validateRegex(declared) ?? 'invalid regex'}). ` +
-        'Events were broken on newlines instead.',
+        `LINE_BREAKER pattern (${declared}) does not compile (${reason}). ` + 'Events were broken on newlines instead.',
       file: 'props.conf',
       ...atDirective(effectiveDirective(directives, 'LINE_BREAKER')),
       directiveKey: 'LINE_BREAKER',
+      reason,
     });
     return DEFAULT_LINE_BREAKER;
   }

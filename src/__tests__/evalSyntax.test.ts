@@ -34,13 +34,13 @@ function run(expr: string, fields: Record<string, string> = {}) {
 }
 
 /** The expression must be refused with an EVAL error diagnostic, not a crash. */
-function expectSyntaxError(expr: string, message: RegExp) {
+function expectSyntaxError(expr: string, reason: RegExp) {
   const { value, diagnostics } = run(expr);
   expect(value).toBeUndefined();
   const errors = diagnostics.filter((d) => d.level === 'error');
   expect(errors).toHaveLength(1);
-  expect(errors[0]).toMatchObject({ code: 'eval-error', directiveKey: 'EVAL-out' });
-  expect(errors[0]!.message).toMatch(message);
+  expect(errors[0]).toMatchObject({ code: 'eval-error', directiveKey: 'EVAL-out', field: 'out' });
+  expect(errors[0]!.reason).toMatch(reason);
 }
 
 describe('eval numbers with a leading decimal point (propslab#312)', () => {

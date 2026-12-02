@@ -129,8 +129,7 @@ describe('applyKvMode — json', () => {
     const r = applyKvMode([event('{"a":1,"b":<ID>}')], [], runCtx(FIXED_NOW, diagnostics))[0]!;
     expect(Object.keys(r.fields)).toHaveLength(0);
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]!.code).toBe('json-invalid');
-    expect(diagnostics[0]!.message).toMatch(/KV_MODE = auto/);
+    expect(diagnostics[0]).toMatchObject({ code: 'json-invalid', directiveKey: 'KV_MODE', value: 'auto' });
   });
 });
 

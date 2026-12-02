@@ -342,6 +342,20 @@ export interface ValidationDiagnostic {
   column?: number;
   directiveKey?: string;
   suggestion?: string;
+  /**
+   * Why it failed, in the words of the part that failed: PCRE2 for a pattern,
+   * the parser or the evaluator for an expression, the stage, or the parser of
+   * the first event that failed.
+   */
+  reason?: string;
+  /** How many events the diagnostic is about, when it is about more than one place. */
+  count?: number;
+  /** The value that the diagnostic is about, for example the value of `KV_MODE`, or an epoch that is not a date. */
+  value?: string;
+  /** The field that the diagnostic is about. */
+  field?: string;
+  /** The stage that the diagnostic is about. */
+  stage?: import('./runStages').RunStage;
 }
 
 /**
