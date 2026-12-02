@@ -47,6 +47,11 @@ Thus, do not start a run again and push at the same time.
   canary runs first: one small file, mutated, to prove that Stryker still
   runs the tests of each mutant. A failed weekly run opens an issue with the
   `scheduled-mutation` label.
+- **`mutation.yml` is not a call to the `mutation.yml` of shared-workflows**
+  (#30). The shared workflow does not drop a file whose change is only
+  formatting or comments. It does no smoke run when a pull request changes
+  only the mutation setup. It has no input for the static mutants of the
+  weekly run (`MUTATION_STATIC=1`).
 - **`roster.yml`** runs each week. It checks that each `ignored` directive
   in `src/directiveSupport.ts` names an issue that is still open, and opens an
   issue with the `scheduled-roster` label when one is closed.

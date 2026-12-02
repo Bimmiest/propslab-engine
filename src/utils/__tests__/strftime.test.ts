@@ -179,9 +179,9 @@ describe('propslab#159 — IANA zone names resolve against real zone data', () =
 
   it('resolves a spring-forward gap forward west of UTC as well as east', () => {
     // 02:30 does not exist on either day; it reads at the offset before the
-    // gap, landing on 03:30 after it. Resolution used to depend on the zone
-    // being east of UTC, putting New York's 02:30 at 01:30 EST. Convention-
-    // derived (the strptime/Temporal "compatible" reading).
+    // gap, landing on 03:30 after it. The resolution does not depend on the
+    // zone being east of UTC: a rule that does puts New York's 02:30 at 01:30
+    // EST. Convention-derived (the strptime/Temporal "compatible" reading).
     expect(iso('2026-03-08 02:30:00', FMT, 'America/New_York')).toBe('2026-03-08T07:30:00.000Z');
     expect(iso('2026-03-29 02:30:00', FMT, 'Europe/Berlin')).toBe('2026-03-29T01:30:00.000Z');
   });

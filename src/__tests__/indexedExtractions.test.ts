@@ -1353,9 +1353,9 @@ describe('the trace step each format records', () => {
     });
   });
 
-  // propslab#444 put a step after this one: w3c reads its timestamp from the date and
-  // time columns without TIMESTAMP_FIELDS, so the extraction is no longer the
-  // last step of a w3c row.
+  // The extraction is not the last step of a w3c row: w3c reads its timestamp
+  // from the date and time columns without TIMESTAMP_FIELDS, in a step after
+  // this one (propslab#444).
   it('w3c names the fields it extracted, leaving out a value of -', () => {
     const [e] = applyIndexedExtractions(lines('#Fields: a b c', '1 - 3'), [dir('w3c')], runCtx(FIXED_NOW));
     expect(e!.fields['b']).toBeUndefined();

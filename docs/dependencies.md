@@ -54,6 +54,16 @@ The rules for dependencies, and how to review an update. CONTRIBUTING.md has the
 
 ## In this repository
 
+### The shared-workflows pins
+
+Dependabot moves the shared-workflows pins. It reads the form
+`Bimmiest/shared-workflows/<path>@<sha> # vX.Y.Z`, and it puts these pins in
+a pull request of their own (the `shared-workflows` group). The cooldown does
+not hold them (`cooldown.exclude`). Before that exclusion, the seven-day
+cooldown held each release, and a person moved the pins by hand first (#30).
+Read the shared-workflows CHANGELOG before you merge a major: a major can
+need a change here first.
+
 ### Pins that move by hand
 
 | Pin | Where | Why by hand | How to move it | The check |

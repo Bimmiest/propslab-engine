@@ -22,8 +22,8 @@
 //
 // HOW "EXERCISED" IS DECIDED (propslab#505)
 //
-// It used to be a regex over the raw source of every test file, so `KEY =` in a
-// comment, a lint test or a registry test counted. It is now measured: the
+// It is measured, not searched for: a regex over the raw source of the test
+// files also counts `KEY =` in a comment, a lint test or a registry test. The
 // `recordDirectiveEvidence` setup file (src/test/) wraps `runPipeline` in every
 // test worker, parses the confs it is handed with the real `parseConf`, and
 // writes the directive keys it found to one file per test file. This test reads
