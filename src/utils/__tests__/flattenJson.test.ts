@@ -6,7 +6,7 @@ type Fields = Record<string, string | string[]>;
 /** The fields flattening `value` produces, as the extractors call it. */
 function flatten(value: unknown): Fields {
   const fields: Fields = {};
-  if (Array.isArray(value)) flattenArray(value, fields, [], '');
+  if (Array.isArray(value)) flattenArray(value, fields, []);
   else flattenJson(value as Record<string, unknown>, fields, []);
   return fields;
 }

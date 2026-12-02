@@ -55,16 +55,10 @@
     "src/processors/eval/values.ts": {
       "max-params": 2
     },
-    "src/processors/kvMode.ts": {
-      "max-params": 3
-    },
     "src/processors/lineBreaker.ts": {
       "max-params": 2
     },
     "src/processors/rawMutationAttribution.ts": {
-      "max-params": 1
-    },
-    "src/processors/sedCmd.ts": {
       "max-params": 1
     },
     "src/processors/timestampExtractor.ts": {
@@ -72,9 +66,6 @@
     },
     "src/processors/transformsProcessor.ts": {
       "max-params": 8
-    },
-    "src/scaffold/serialize.ts": {
-      "max-params": 1
     },
     "src/transforms/regexTransform.ts": {
       "max-params": 2
@@ -84,9 +75,6 @@
     },
     "src/utils/epochTime.ts": {
       "max-params": 1
-    },
-    "src/utils/flattenJson.ts": {
-      "max-params": 3
     },
     "src/utils/splunkRegex.ts": {
       "no-restricted-syntax": 1

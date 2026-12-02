@@ -128,14 +128,13 @@ function unescapeTranslateSet(set: string, delimiter: string): string {
  * `def` alone.
  */
 function parseTransliterate(
-  fromRaw: string,
-  toRaw: string,
+  parts: string[],
   delimiter: string,
   dir?: ConfDirective,
   diagnostics?: DiagnosticSink,
 ): SedCommand | null {
-  const from = Array.from(unescapeTranslateSet(fromRaw, delimiter));
-  const to = Array.from(unescapeTranslateSet(toRaw, delimiter));
+  const from = Array.from(unescapeTranslateSet(parts[0] ?? '', delimiter));
+  const to = Array.from(unescapeTranslateSet(parts[1] ?? '', delimiter));
 
   if (from.length === 0) return null;
   if (from.length !== to.length) {
@@ -261,7 +260,7 @@ export function parseSedExpression(
   }
 
   if (verb === 'y') {
-    return parseTransliterate(parts[0] ?? '', parts[1] ?? '', delimiter ?? '/', dir, diagnostics);
+    return parseTransliterate(parts, delimiter ?? '/', dir, diagnostics);
   }
 
   const patternStr = parts[0] ?? '';

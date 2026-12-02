@@ -104,13 +104,20 @@ export interface FlattenOptions {
   trimArrayBraces?: boolean;
 }
 
+/** What one flatten writes to: the field bag, the names it added, and its options. */
+interface Flattening {
+  fields: Record<string, string | string[]>;
+  added: string[];
+  options: FlattenOptions;
+}
+
 /** Append a value to a field, promoting to a multivalue array on repeated keys. */
-function addValue(fields: Record<string, string | string[]>, added: string[], name: string, value: string): void {
+function addValue(into: Flattening, name: string, value: string): void {
   // `addFieldValue` is hasOwnProperty-guarded and `__proto__`-safe, so keys that
   // collide with Object.prototype members (`toString`, `constructor`, …) are
   // extracted verbatim instead of reading back an inherited function.
-  if (addFieldValue(fields, name, value)) {
-    added.push(name);
+  if (addFieldValue(into.fields, name, value)) {
+    into.added.push(name);
   }
 }
 
@@ -141,28 +148,21 @@ function stringifyJson(value: unknown): string {
 }
 
 /** Dispatch a single JSON value to the right handler. Returns true if depth limit hit. */
-function flattenValue(
-  value: unknown,
-  fields: Record<string, string | string[]>,
-  added: string[],
-  name: string,
-  depth: number,
-  options: FlattenOptions,
-): boolean {
+function flattenValue(value: unknown, name: string, depth: number, into: Flattening): boolean {
   if (value === null || value === undefined) {
-    addValue(fields, added, name, '');
+    addValue(into, name, '');
     return false;
   }
   const text = leafText(value);
   if (text !== undefined) {
-    addValue(fields, added, name, text);
+    addValue(into, name, text);
     return false;
   }
   if (Array.isArray(value)) {
-    return flattenArray(value, fields, added, name, depth, options);
+    return arrayInto(value, name, depth, into);
   }
   if (typeof value === 'object') {
-    return flattenJson(value as Record<string, unknown>, fields, added, name, depth + 1, options);
+    return objectInto(value as Record<string, unknown>, name, depth + 1, into);
   }
   return false;
 }
@@ -171,18 +171,11 @@ function flattenValue(
  * Flatten a JSON array into `<name>{}` multivalue fields (and `<name>{}.<key>`
  * for arrays of objects), collapsing every element into the same field.
  */
-export function flattenArray(
-  arr: unknown[],
-  fields: Record<string, string | string[]>,
-  added: string[],
-  name: string,
-  depth = 0,
-  options: FlattenOptions = {},
-): boolean {
+function arrayInto(arr: unknown[], name: string, depth: number, into: Flattening): boolean {
   if (depth > MAX_DEPTH) return true;
   // A top-level array has no name to trim back to, and an empty string is not
   // a field name, so it keeps its bare `{}` even when trimming.
-  const arrayName = options.trimArrayBraces && name !== '' ? name : `${name}{}`;
+  const arrayName = into.options.trimArrayBraces && name !== '' ? name : `${name}{}`;
   // An over-deep element is skipped, not the rest of the array: stopping at the
   // first one dropped every later element and every later sibling with it.
   let limited = false;
@@ -190,12 +183,12 @@ export function flattenArray(
     if (item === null || item === undefined) continue;
     const text = leafText(item);
     if (text !== undefined) {
-      addValue(fields, added, arrayName, text);
+      addValue(into, arrayName, text);
     } else if (Array.isArray(item)) {
       // Array-of-arrays: stringify (Splunk's `{}{}` notation is not simulated).
-      addValue(fields, added, arrayName, stringifyJson(item));
+      addValue(into, arrayName, stringifyJson(item));
     } else if (typeof item === 'object') {
-      if (flattenJson(item as Record<string, unknown>, fields, added, arrayName, depth + 1, options)) {
+      if (objectInto(item as Record<string, unknown>, arrayName, depth + 1, into)) {
         limited = true;
       }
     }
@@ -203,17 +196,12 @@ export function flattenArray(
   return limited;
 }
 
-export function flattenJson(
-  obj: Record<string, unknown>,
-  fields: Record<string, string | string[]>,
-  added: string[],
-  prefix = '',
-  depth = 0,
-  options: FlattenOptions = {},
-): boolean {
+/** Flatten the keys of a JSON object, each named `<prefix>.<key>` (or `<key>` at the top). */
+function objectInto(obj: Record<string, unknown>, prefix: string, depth: number, into: Flattening): boolean {
   if (depth > MAX_DEPTH) return true;
+  const { options } = into;
 
-  // As in flattenArray: only the over-deep subtree is lost, never the shallow
+  // As in arrayInto: only the over-deep subtree is lost, never the shallow
   // keys that follow it (`{"deep":{…},"status":"ok"}` still yields `status`).
   let limited = false;
   for (const [rawKey, value] of Object.entries(obj)) {
@@ -228,7 +216,33 @@ export function flattenJson(
       options.sourceKeys[fieldName] = rawKey;
     }
 
-    if (flattenValue(value, fields, added, fieldName, depth, options)) limited = true;
+    if (flattenValue(value, fieldName, depth, into)) limited = true;
   }
   return limited;
+}
+
+/**
+ * Flatten a top-level JSON array into `fields`, and record each new name in
+ * `added`. Returns true if a subtree was over the depth limit.
+ */
+export function flattenArray(
+  arr: unknown[],
+  fields: Record<string, string | string[]>,
+  added: string[],
+  options: FlattenOptions = {},
+): boolean {
+  return arrayInto(arr, '', 0, { fields, added, options });
+}
+
+/**
+ * Flatten a top-level JSON object into `fields`, and record each new name in
+ * `added`. Returns true if a subtree was over the depth limit.
+ */
+export function flattenJson(
+  obj: Record<string, unknown>,
+  fields: Record<string, string | string[]>,
+  added: string[],
+  options: FlattenOptions = {},
+): boolean {
+  return objectInto(obj, '', 0, { fields, added, options });
 }
