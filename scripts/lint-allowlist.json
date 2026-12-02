@@ -28,17 +28,11 @@
     "src/__tests__/mutation-transformsProcessor.test.ts": {
       "no-restricted-syntax": 10
     },
-    "src/__tests__/runLimits.test.ts": {
-      "max-params": 1
-    },
     "src/__tests__/safeProcessor.test.ts": {
       "no-restricted-syntax": 2
     },
     "src/__tests__/sedCmdDiagnostics.test.ts": {
       "no-restricted-syntax": 1
-    },
-    "src/__tests__/timestampProperties.test.ts": {
-      "max-params": 1
     },
     "src/__tests__/xmlDeepNesting.test.ts": {
       "no-restricted-syntax": 2
@@ -58,14 +52,11 @@
     "src/utils/__tests__/fieldRef.test.ts": {
       "no-restricted-syntax": 1
     },
-    "src/utils/epochTime.ts": {
-      "max-params": 1
-    },
     "src/utils/splunkRegex.ts": {
       "no-restricted-syntax": 1
     },
     "src/utils/strftime.ts": {
-      "max-params": 2
+      "max-params": 1
     }
   }
 }

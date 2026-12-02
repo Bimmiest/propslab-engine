@@ -21,21 +21,24 @@ export function dateFromEpochSeconds(seconds: number): Date | null {
 export const epochOutOfRangeMessage = (setter: string, value: string | number): string =>
   `${setter}: timestamp ${value} is out of range; the event keeps its previous _time`;
 
+/** A wall-clock reading: a calendar date, with the month from 0, and a time of day (midnight when absent). */
+export interface WallClock {
+  year: number;
+  month: number;
+  day: number;
+  hour?: number;
+  minute?: number;
+  second?: number;
+  ms?: number;
+}
+
 /**
  * `Date.UTC`, without its mapping of years 0-99 onto 1900-1999: `%Y` reading
  * `0050` means the year 50. The time of day is added after the date is set,
  * because setting the date writes the day back over a rollover: `23:59:60`
  * on 31 December would otherwise land at the start of that day (propslab#619).
  */
-export function utcMs(
-  year: number,
-  month: number,
-  day: number,
-  hour: number,
-  minute: number,
-  second: number,
-  ms = 0,
-): number {
+export function utcMs({ year, month, day, hour = 0, minute = 0, second = 0, ms = 0 }: WallClock): number {
   const d = new Date(Date.UTC(2000, month, day));
   d.setUTCFullYear(year, month, day);
   return d.getTime() + ((hour * 60 + minute) * 60 + second) * 1000 + ms;
