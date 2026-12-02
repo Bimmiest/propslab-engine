@@ -15,7 +15,7 @@ function event(fields: Record<string, string | string[]> = {}): SplunkEvent {
 }
 
 const value = (expr: string, fields: Record<string, string | string[]> = {}) =>
-  evaluateExpression(expr, event(fields), undefined, 0);
+  evaluateExpression(expr, { event: event(fields), now: 0 });
 
 describe('NULL in, NULL out', () => {
   it.each([
@@ -242,7 +242,7 @@ describe('replace() backreferences', () => {
 describe('stubbed functions warn, once per call, by name', () => {
   it.each(['md5', 'sha1', 'sha256', 'sha512'])('%s()', (fn) => {
     const warn = vi.fn();
-    const out = evaluateExpression(`${fn}("x")`, event(), warn, 0);
+    const out = evaluateExpression(`${fn}("x")`, { event: event(), now: 0, onStubWarning: warn });
     expect(out).toBe(`[${fn}() not simulated]`);
     expect(warn).toHaveBeenCalledWith(fn);
   });

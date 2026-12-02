@@ -252,7 +252,12 @@ export function toTri(v: EvalArg): boolean | null {
  * - Two fields compare as numbers when both look numeric and as text otherwise.
  * - Text against a number is a type error in Splunk, and NULL here.
  */
-function compareScalars(left: EvalValue, lt: StaticType, right: EvalValue, rt: StaticType, op: string): boolean | null {
+function compareScalars(
+  left: EvalValue,
+  right: EvalValue,
+  op: string,
+  { left: lt, right: rt }: Required<OperandTypes>,
+): boolean | null {
   if (textAgainstNumber(lt, rt)) return null;
   const leftNum = numericValue(left);
   const rightNum = numericValue(right);
@@ -306,22 +311,23 @@ function compareMultivalue(values: string[], other: EvalValue, otherType: Static
     equal = values.length === other.length && values.every((v, i) => v === other[i]);
   } else {
     if (otherType === 'number') return null;
-    equal = values.some((v) => compareScalars(v, 'dynamic', other, otherType, '==') === true);
+    equal = values.some((v) => compareScalars(v, other, '==', { left: 'dynamic', right: otherType }) === true);
   }
   return op === '!=' ? !equal : equal;
+}
+
+/** The {@link StaticType} of each operand of a comparison. */
+export interface OperandTypes {
+  left?: StaticType;
+  right?: StaticType;
 }
 
 /**
  * A comparison operator, given each operand's value and {@link StaticType}. An
  * operand whose type is not given is read the way a field is.
  */
-export function compare(
-  left: EvalArg,
-  right: EvalArg,
-  op: string,
-  lt: StaticType = 'dynamic',
-  rt: StaticType = 'dynamic',
-): boolean | null {
+export function compare(left: EvalArg, right: EvalArg, op: string, types: OperandTypes = {}): boolean | null {
+  const { left: lt = 'dynamic', right: rt = 'dynamic' } = types;
   // Any comparison involving NULL is NULL, not a comparison against "", so a
   // guard written to test a field's value (`missing != "a"`) does not fire on
   // events that do not have the field at all. NULL is falsy wherever a condition is read, and
@@ -333,5 +339,5 @@ export function compare(
   const r = oneValue(right);
   if (Array.isArray(l)) return compareMultivalue(l, r, rt, op);
   if (Array.isArray(r)) return compareMultivalue(r, l, lt, op);
-  return compareScalars(l, lt, r, rt, op);
+  return compareScalars(l, r, op, { left: lt, right: rt });
 }

@@ -16,7 +16,7 @@ import { FIXED_NOW } from './runCtx';
 /** Extracted fields, as the comparisons below name them. */
 const FIELDS = { a: '10', b: '9', c: 'abc', e: '1e3', s: 'xyz', five: '5', one: '1', inf: 'inf' };
 
-const value = (expr: string) => evaluateExpression(expr, makeEvent('raw', { fields: FIELDS }), undefined, 0);
+const value = (expr: string) => evaluateExpression(expr, { event: makeEvent('raw', { fields: FIELDS }), now: 0 });
 
 const cases = (rows: readonly (readonly [string, unknown])[]) =>
   it.each(rows)('%s is %j', (expr, out) => {

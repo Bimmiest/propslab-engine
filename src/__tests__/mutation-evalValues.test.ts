@@ -32,7 +32,7 @@ function event(fields: Record<string, string | string[]> = {}): SplunkEvent {
 }
 
 const value = (expr: string, fields: Record<string, string | string[]> = {}) =>
-  evaluateExpression(expr, event(fields), undefined, 0);
+  evaluateExpression(expr, { event: event(fields), now: 0 });
 
 describe('parseDecimal', () => {
   it.each([
@@ -323,26 +323,26 @@ describe('compare', () => {
   // propslab#446 and propslab#522 corrected the old reading, under which a non-numeric string
   // against a number was compared as text ("abc" > 10 was true).
   it('reads a field as a number against a static number, NULL when it is not numeric (propslab#522)', () => {
-    expect(compare('10', 9, '>', 'dynamic', 'number')).toBe(true);
-    expect(compare(10, '10.0', '==', 'number', 'dynamic')).toBe(true);
-    expect(compare(9, 10, '<', 'number', 'number')).toBe(true);
-    expect(compare('abc', 5, '<', 'dynamic', 'number')).toBeNull();
-    expect(compare(5, 'abc', '!=', 'number', 'dynamic')).toBeNull();
-    expect(compare(true, 1, '==', 'dynamic', 'number')).toBeNull();
+    expect(compare('10', 9, '>', { left: 'dynamic', right: 'number' })).toBe(true);
+    expect(compare(10, '10.0', '==', { left: 'number', right: 'dynamic' })).toBe(true);
+    expect(compare(9, 10, '<', { left: 'number', right: 'number' })).toBe(true);
+    expect(compare('abc', 5, '<', { left: 'dynamic', right: 'number' })).toBeNull();
+    expect(compare(5, 'abc', '!=', { left: 'number', right: 'dynamic' })).toBeNull();
+    expect(compare(true, 1, '==', { left: 'dynamic', right: 'number' })).toBeNull();
   });
 
   it('compares a field as its text against static text (propslab#522)', () => {
-    expect(compare('10', '9', '>', 'dynamic', 'string')).toBe(false);
-    expect(compare('9', '10', '<', 'string', 'dynamic')).toBe(false);
-    expect(compare('10', '10.0', '==', 'dynamic', 'string')).toBe(false);
-    expect(compare('10', '10', '==', 'dynamic', 'string')).toBe(true);
-    expect(compare('10', '9', '>', 'string', 'string')).toBe(false);
-    expect(compare('5', '1', '>', 'string', 'string')).toBe(true);
+    expect(compare('10', '9', '>', { left: 'dynamic', right: 'string' })).toBe(false);
+    expect(compare('9', '10', '<', { left: 'string', right: 'dynamic' })).toBe(false);
+    expect(compare('10', '10.0', '==', { left: 'dynamic', right: 'string' })).toBe(false);
+    expect(compare('10', '10', '==', { left: 'dynamic', right: 'string' })).toBe(true);
+    expect(compare('10', '9', '>', { left: 'string', right: 'string' })).toBe(false);
+    expect(compare('5', '1', '>', { left: 'string', right: 'string' })).toBe(true);
   });
 
   it('is NULL for static text against a static number, a type error in Splunk (propslab#522)', () => {
-    expect(compare('10', 9, '>', 'string', 'number')).toBeNull();
-    expect(compare(9, '9', '==', 'number', 'string')).toBeNull();
+    expect(compare('10', 9, '>', { left: 'string', right: 'number' })).toBeNull();
+    expect(compare(9, '9', '==', { left: 'number', right: 'string' })).toBeNull();
   });
 });
 

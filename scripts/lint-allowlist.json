@@ -4,9 +4,6 @@
     "src/__tests__/destKeyRouter.test.ts": {
       "no-restricted-syntax": 1
     },
-    "src/__tests__/evalBuiltinFidelity.test.ts": {
-      "max-params": 1
-    },
     "src/__tests__/evalCoercion.test.ts": {
       "no-restricted-syntax": 2
     },
@@ -47,12 +44,6 @@
       "no-restricted-syntax": 2
     },
     "src/pipeline.ts": {
-      "max-params": 2
-    },
-    "src/processors/eval/evaluator.ts": {
-      "max-params": 1
-    },
-    "src/processors/eval/values.ts": {
       "max-params": 2
     },
     "src/processors/lineBreaker.ts": {

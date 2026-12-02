@@ -16,7 +16,7 @@ function event(fields: Record<string, string | string[]> = {}): SplunkEvent {
 }
 
 const value = (expr: string, fields: Record<string, string | string[]> = {}) =>
-  evaluateExpression(expr, event(fields), undefined, 0);
+  evaluateExpression(expr, { event: event(fields), now: 0 });
 
 describe('trim(X, Y) removes the characters in Y from both sides (propslab#474)', () => {
   // Splunk eval functions: trim(<str>,<trim_chars>) "removes the characters in
