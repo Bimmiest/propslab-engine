@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // ianaDstProperties.test.ts
 // Property-based tests for reading a wall clock in an IANA zone across its DST
-// transitions (strftime.ts, TZ = <IANA name>).
+// transitions (strftime.ts and timeZones.ts, TZ = <IANA name>).
 //
 // A zone, a year and one of that year's transitions are generated, then a wall
 // clock within a few hours of it: inside a spring-forward gap, inside a

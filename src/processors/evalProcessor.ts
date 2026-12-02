@@ -5,7 +5,7 @@ import { atDirective } from '../parser/provenance';
 import { BOOLEAN_ASSIGNMENT_ERROR, type EvalValue } from './eval/values';
 import { type Node, parseExpression } from './eval/parser';
 import { evalNode } from './eval/evaluator';
-import { regexFailureMessage, regexLimitMessage } from './eval/builtins';
+import { regexFailureMessage, regexLimitMessage } from './eval/builtinShared';
 import type { RunContext, DiagnosticSink } from '../runContext';
 import { RegexDeadlineError } from '../utils/splunkRegex';
 

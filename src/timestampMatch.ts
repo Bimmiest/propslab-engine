@@ -1,5 +1,6 @@
 import { safeRegex, type SplunkRegex } from './utils/splunkRegex';
-import { parseTimestampDetailed, parseTzAlias } from './utils/strftime';
+import { parseTimestampDetailed } from './utils/strftime';
+import { parseTzAlias } from './utils/timeZones';
 import { matchTimeFormat, timeFormatRegex } from './processors/timestampExtractor';
 
 /**

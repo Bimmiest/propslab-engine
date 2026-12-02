@@ -37,6 +37,24 @@ describe('registry assembly', () => {
   });
 });
 
+// A new props.conf attribute goes in propsDirectives.ts, and the sweep of the
+// spec in propsSpecDirectives.ts holds the others. An attribute in both files
+// is in the registry two times, and completion and the dictionary show it
+// two times (#3).
+describe('the two props data files', () => {
+  it('hold each attribute exactly one time between them', () => {
+    const handWritten = [...PROPS_CORE, ...PROPS_ADDITIONAL, ...PROPS_MISC].map(ident);
+    const sweep = PROPS_SPEC_COMPLETENESS.map(ident);
+    const all = [...handWritten, ...sweep];
+    expect(all.filter((id, i) => all.indexOf(id) !== i)).toEqual([]);
+  });
+
+  it('do the same for the two transforms data files', () => {
+    const all = [...TRANSFORMS_CORE, ...TRANSFORMS_ADDITIONAL, ...TRANSFORMS_SPEC_COMPLETENESS].map(ident);
+    expect(all.filter((id, i) => all.indexOf(id) !== i)).toEqual([]);
+  });
+});
+
 describe('getDirectivesForFile', () => {
   it.each(['props.conf', 'transforms.conf'] as const)('lists %s entries and the ones that apply to both', (file) => {
     const listed = getDirectivesForFile(file);

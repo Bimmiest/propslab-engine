@@ -44,7 +44,7 @@ The engine also accepts layered conf input (`default/` + `local/`), and it retur
 
 ## Eval expression engine
 
-[`src/processors/eval/`](../src/processors/eval/) has a full tokenizer and a recursive-descent parser. The files are `tokenizer.ts`, `parser.ts` and `evaluator.ts`, and `builtins.ts` holds the function library.
+[`src/processors/eval/`](../src/processors/eval/) has a full tokenizer and a recursive-descent parser. The files are `tokenizer.ts`, `parser.ts` and `evaluator.ts`. `builtins.ts` holds the function library by name, and each family of functions has a file: `stringBuiltins.ts`, `typeBuiltins.ts`, `mathBuiltins.ts`, `multivalueBuiltins.ts` and `matchBuiltins.ts`.
 
 **Operators:** `+`, `-`, `*`, `/`, `%`, `.` (concat), `==`, `=`, `!=`, `<`, `>`, `<=`, `>=`, `AND`, `OR`, `NOT`, `IN`, `NOT IN`.
 

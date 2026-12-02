@@ -1,16 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import fc from 'fast-check';
-import {
-  cachedFormatCount,
-  cachedZoneCount,
-  formatSpecifiers,
-  formatStrftime,
-  parseTimestamp,
-  parseTzAlias,
-  strftimeToRegex,
-  supportedSpecifiers,
-  unsupportedSpecifiers,
-} from '../strftime';
+import { cachedFormatCount, parseTimestamp, strftimeToRegex } from '../strftime';
+import { formatSpecifiers, formatStrftime, supportedSpecifiers, unsupportedSpecifiers } from '../strftimeFormat';
+import { cachedZoneCount, parseTzAlias } from '../timeZones';
 import { fcSeed } from '../../test/fcSeed';
 
 /** Helper: ISO string of a parsed timestamp, or null. */
