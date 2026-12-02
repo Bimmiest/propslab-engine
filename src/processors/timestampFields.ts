@@ -3,9 +3,9 @@
 import type { ConfDirective, SplunkEvent } from '../types';
 import { deleteField, getField, setField } from '../utils/fieldBag';
 import { effectiveDirective } from '../utils/directiveValues';
-import { withDiagnostics, type RunContext } from '../runContext';
+import type { RunContext } from '../runContext';
 import { parseNameList } from './structuredHeader';
-import { EXTRA_TIME_FIELD_NAMES, extractTimestamps } from './timestampExtractor';
+import { createTimestampReader, EXTRA_TIME_FIELD_NAMES, type TimestampReading } from './timestampExtractor';
 
 /**
  * TIMESTAMP_FIELDS: `_time` read from the named fields rather than from the
@@ -13,8 +13,8 @@ import { EXTRA_TIME_FIELD_NAMES, extractTimestamps } from './timestampExtractor'
  * encompass multiple fields in the event separated by delimiters", so the
  * values are joined with a space in the declared order, then parsed with the
  * stanza's TIME_FORMAT and TZ. The joined value starts at offset 0, so
- * TIME_PREFIX and the lookahead, which place a timestamp inside a raw event, do
- * not apply to it.
+ * TIME_PREFIX and MAX_TIMESTAMP_LOOKAHEAD, which place a timestamp inside a raw
+ * event, do not apply to it.
  *
  * It applies to json and w3c as it does to the delimited formats. When the
  * value does not parse, or none of the fields has one, the event takes the
@@ -39,22 +39,10 @@ export function applyTimestampFields(
   const named =
     defaults && names === defaults.names ? `${names.join(', ')} (${defaults.mode} default)` : names.join(', ');
 
-  const probes = events.map((event) => ({
-    ...event,
-    _raw: timestampFieldsValue(event.fields, names),
-    _time: null,
-    fields: {},
-    processingTrace: [],
-  }));
-  const probeDirectives = directives.filter((d) => d.key !== 'TIME_PREFIX' && d.key !== 'MAX_TIMESTAMP_LOOKAHEAD');
-  // The timestamp stage has already said what is wrong with the stanza's
-  // timestamp settings (an unknown TZ, a stamp out of bounds); parsing the
-  // named values does not say it again.
-  const quiet = withDiagnostics(ctx, ctx.diagnostics.deduplicating(ctx.diagnostics.list));
-  const placed = extractTimestamps(probes, probeDirectives, quiet);
-  return events.map((event, i) => {
-    const probe = placed[i];
-    return probe ? settleTimestamp(event, probe, named) : event;
+  const read = createTimestampReader(directives, ctx, false);
+  return events.map((event) => {
+    const value = timestampFieldsValue(event.fields, names);
+    return settleTimestamp(event, value, read(value), named);
   });
 }
 
@@ -70,32 +58,29 @@ function timestampFieldsValue(fields: SplunkEvent['fields'], names: readonly str
 }
 
 /**
- * `event` with the `_time` parsing its TIMESTAMP_FIELDS value (`probe`)
- * settled on, and the probe's time fields in place of the ones the timestamp
- * stage wrote for a timestamp it found elsewhere in the event, which can be a
- * different date (propslab#618). A value that gave no timestamp fell back the way the
- * timestamp stage does, and its fields say so (`timestamp=none`). The probe's
- * `timestartpos` and `timeendpos` are offsets into the joined value, not into
- * `_raw`, so a value that parsed leaves them out. `named` says which fields
- * were read.
+ * `event` with the `_time` read from its TIMESTAMP_FIELDS value (`value`)
+ * settled on, and the time fields of that reading in place of the ones the
+ * timestamp stage wrote for a timestamp it found elsewhere in the event, which
+ * can be a different date (propslab#618). A value that gave no timestamp fell
+ * back the way the timestamp stage does, and its fields say so
+ * (`timestamp=none`). `named` says which fields were read.
  */
-function settleTimestamp(event: SplunkEvent, probe: SplunkEvent, named: string): SplunkEvent {
-  const [step] = probe.processingTrace;
-  const read = step?.timeSource === 'TIME_FORMAT' || step?.timeSource === 'auto-recognition';
-  const { timestartpos: _start, timeendpos: _end, ...readFields } = probe.fields;
+function settleTimestamp(event: SplunkEvent, value: string, reading: TimestampReading, named: string): SplunkEvent {
+  const { step } = reading;
+  const read = step.timeSource === 'TIME_FORMAT' || step.timeSource === 'auto-recognition';
   return {
     ...event,
-    _time: probe._time,
-    fields: withTimeFields(event, read ? readFields : probe.fields),
+    _time: reading.time,
+    fields: withTimeFields(event, reading.fields),
     processingTrace: [
       ...event.processingTrace,
       {
         processor: 'INDEXED_EXTRACTIONS(TIMESTAMP_FIELDS)',
         phase: 'index-time' as const,
         description: read
-          ? `_time parsed from ${named} ("${probe._raw}")`
-          : `No timestamp read from ${named} ("${probe._raw}"): ${step?.description}`,
-        timeSource: step?.timeSource,
+          ? `_time parsed from ${named} ("${value}")`
+          : `No timestamp read from ${named} ("${value}"): ${step.description}`,
+        timeSource: step.timeSource,
         fieldsAdded: [],
         fieldsModified: ['_time'],
       },

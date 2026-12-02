@@ -1,12 +1,17 @@
-import type { SplunkEvent, ConfDirective, TimeFallback } from '../types';
+import type { SplunkEvent, ConfDirective, TimeFallback, ValidationDiagnostic } from '../types';
 import { validateRegex } from '../utils/splunkRegex';
 import { parseTimestampDetailed, type CalendarDate, type ParsedTimestamp } from '../utils/strftime';
 import { parseTzAlias } from '../utils/timeZones';
 import { atDirective } from '../parser/provenance';
 import { setField } from '../utils/fieldBag';
 import { effectiveBool, effectiveDirective, effectiveValue } from '../utils/directiveValues';
-import { createTimestampFinder, readTimestampLocation, type TimestampSearch } from './timestampRecognizer';
-import type { RunContext, DiagnosticSink } from '../runContext';
+import {
+  createTimestampFinder,
+  readTimestampLocation,
+  resolveLookahead,
+  type TimestampSearch,
+} from './timestampRecognizer';
+import type { RunContext, DiagnosticsCollector } from '../runContext';
 
 // Re-exported for the Timestamp tab's prober, which searches the way this does.
 export { matchTimeFormat, resolveLookahead, timeFormatRegex, type TimeFormatMatch } from './timestampRecognizer';
@@ -71,12 +76,13 @@ const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', '
  *    event nor TZ named a zone (the engine then reads the stamp as UTC, which
  *    is this tool's stand-in for the indexer's local zone);
  *  - timestartpos / timeendpos are the character offsets of the timestamp in
- *    `_raw`, end exclusive.
+ *    `_raw`, end exclusive. A timestamp read from a value that is not `_raw`
+ *    (`span` undefined) has no offsets to give.
  * `timestamp` is not written here: in the documented convention it carries
  * `none` for an event whose `_time` was not read from its text, so a found
  * timestamp leaves it absent.
  */
-export function extraTimeFields(parsed: ParsedTimestamp, start: number, end: number): Record<string, string> {
+export function extraTimeFields(parsed: ParsedTimestamp, span?: TimestampSpan): Record<string, string> {
   const wall = new Date(parsed.wallAsUtcMs);
   return {
     date_hour: String(wall.getUTCHours()),
@@ -87,8 +93,7 @@ export function extraTimeFields(parsed: ParsedTimestamp, start: number, end: num
     date_wday: WEEKDAY_NAMES[wall.getUTCDay()] ?? '',
     date_year: String(wall.getUTCFullYear()),
     date_zone: parsed.offsetMinutes === null ? 'local' : String(parsed.offsetMinutes),
-    timeendpos: String(end),
-    timestartpos: String(start),
+    ...(span ? { timeendpos: String(span.end), timestartpos: String(span.start) } : {}),
   };
 }
 
@@ -136,6 +141,41 @@ function numericDirective(directives: ConfDirective[], key: keyof typeof BOUND_D
 
 type TraceStep = SplunkEvent['processingTrace'][number];
 
+/** Where a timestamp is in the text it was read from, end exclusive. */
+type TimestampSpan = NonNullable<SplunkEvent['timestampSpan']>;
+
+/** What the recogniser gives for a text that has a timestamp. */
+type FoundTimestamp = Extract<TimestampSearch, { found: true }>;
+
+/**
+ * What the timestamp stage reads from one text: the `_time`, the trace step
+ * that says where it came from (`timeSource`), and the time fields that
+ * describe it.
+ */
+export interface TimestampReading {
+  time: Date;
+  step: TraceStep;
+  /**
+   * The time fields to write, in order: the date_* fields of a timestamp that
+   * was read, or `timestamp=none` for one that was not. ADD_EXTRA_TIME_FIELDS
+   * can make it empty.
+   */
+  fields: Record<string, string>;
+  /** False when DATETIME_CONFIG = CURRENT or NONE: the text was not searched. */
+  searched: boolean;
+  /** Where the timestamp is in the text, when one was read. */
+  span?: TimestampSpan;
+}
+
+/**
+ * Report `d` once per run. TIMESTAMP_FIELDS reads with the same stanza after
+ * this stage does, and does not say again what this stage said. One stanza
+ * gives each code one anchor, so the code and the message name the warning.
+ */
+function reportOnce(diagnostics: DiagnosticsCollector, d: ValidationDiagnostic): void {
+  diagnostics.report(`Timestamp|${d.code}|${d.message}`, d);
+}
+
 /**
  * DATETIME_CONFIG = CURRENT stamps every event with the time it was merged;
  * = NONE stops the extractor running at all and the event keeps its index
@@ -172,11 +212,8 @@ function granular(extraMode: ExtraTimeFieldsMode, date: Date): Date {
  * `timestamp=none` and no date_* fields -- there is no written timestamp for
  * them to describe. Doc-derived, like `extraTimeFields`.
  */
-function noTimestampFields(extraMode: ExtraTimeFieldsMode, fields: SplunkEvent['fields']): SplunkEvent['fields'] {
-  if (extraMode !== 'all') return fields;
-  const out = { ...fields };
-  setField(out, 'timestamp', 'none');
-  return out;
+function noTimestampFields(extraMode: ExtraTimeFieldsMode): Record<string, string> {
+  return extraMode === 'all' ? { timestamp: 'none' } : {};
 }
 
 function noTimestampAdded(extraMode: ExtraTimeFieldsMode): { fieldsAdded?: string[] } {
@@ -192,10 +229,10 @@ function noTimestampAdded(extraMode: ExtraTimeFieldsMode): { fieldsAdded?: strin
 function warnInvalidTzAlias(
   tzAliasDir: ConfDirective | undefined,
   invalid: readonly string[],
-  diagnostics?: DiagnosticSink,
+  diagnostics: DiagnosticsCollector,
 ): void {
-  if (!diagnostics || invalid.length === 0) return;
-  diagnostics.push({
+  if (invalid.length === 0) return;
+  reportOnce(diagnostics, {
     code: 'tz-alias-invalid',
     level: 'warning',
     message:
@@ -215,14 +252,10 @@ function warnInvalidTzAlias(
  */
 function unresolvedTzReporter(
   anchor: ConfDirective | undefined,
-  diagnostics?: DiagnosticSink,
-): ((value: string) => void) | undefined {
-  if (!diagnostics) return undefined;
-  const reported = new Set<string>();
+  diagnostics: DiagnosticsCollector,
+): (value: string) => void {
   return (value: string) => {
-    if (reported.has(value)) return;
-    reported.add(value);
-    diagnostics.push({
+    reportOnce(diagnostics, {
       code: 'timezone-unresolved',
       level: 'warning',
       message: `Timezone "${value}" could not be resolved to an offset and was treated as UTC. Use a numeric offset (e.g. -0500) or a supported abbreviation for an accurate _time.`,
@@ -241,11 +274,11 @@ function unresolvedTzReporter(
 function warnBrokenPrefix(
   pattern: string | undefined,
   timePrefixDir: ConfDirective | undefined,
-  diagnostics?: DiagnosticSink,
+  diagnostics: DiagnosticsCollector,
 ): void {
-  if (!diagnostics || pattern === undefined) return;
+  if (pattern === undefined) return;
   const why = validateRegex(pattern) ?? 'invalid regex';
-  diagnostics.push({
+  reportOnce(diagnostics, {
     code: 'regex-invalid',
     level: 'error',
     message:
@@ -293,7 +326,9 @@ interface BatchConfig {
   bounds: TimestampBounds;
   parseOptions: ParseOptions;
   boundsAnchor: ConfDirective | undefined;
-  diagnostics?: DiagnosticSink;
+  diagnostics: DiagnosticsCollector;
+  /** The texts are `_raw`, so the offsets of a timestamp are fields. */
+  inEvent: boolean;
 }
 
 /**
@@ -327,7 +362,8 @@ class TimestampBatch {
   private readonly parseOptions: ParseOptions;
   /** Where an out-of-bounds warning points: TIME_FORMAT, else TZ. */
   private readonly boundsAnchor: ConfDirective | undefined;
-  private readonly diagnostics: DiagnosticSink | undefined;
+  private readonly diagnostics: DiagnosticsCollector;
+  private readonly inEvent: boolean;
 
   constructor(config: BatchConfig) {
     this.now = config.now;
@@ -337,6 +373,7 @@ class TimestampBatch {
     this.parseOptions = config.parseOptions;
     this.boundsAnchor = config.boundsAnchor;
     this.diagnostics = config.diagnostics;
+    this.inEvent = config.inEvent;
   }
 
   /**
@@ -393,7 +430,7 @@ class TimestampBatch {
    * rule got us here and the trace records it as a fallback either way;
    * `fallback` says the same as data.
    */
-  inherit(event: SplunkEvent, reason: string, fallback: TimeFallback = 'not-found'): SplunkEvent {
+  private inherit(reason: string, fallback: TimeFallback = 'not-found'): TimestampReading {
     const { now, lastResolved } = this;
     const step =
       lastResolved !== null
@@ -409,21 +446,17 @@ class TimestampBatch {
           };
 
     return {
-      ...event,
-      _time: granular(this.extraMode, step.date),
-      fields: noTimestampFields(this.extraMode, event.fields),
-      timestampText: event._raw,
-      processingTrace: [
-        ...event.processingTrace,
-        {
-          processor: 'timestampExtractor',
-          phase: 'index-time' as const,
-          description: step.description,
-          timeSource: step.timeSource,
-          timeFallback: fallback,
-          ...noTimestampAdded(this.extraMode),
-        },
-      ],
+      time: granular(this.extraMode, step.date),
+      fields: noTimestampFields(this.extraMode),
+      searched: true,
+      step: {
+        processor: 'timestampExtractor',
+        phase: 'index-time' as const,
+        description: step.description,
+        timeSource: step.timeSource,
+        timeFallback: fallback,
+        ...noTimestampAdded(this.extraMode),
+      },
     };
   }
 
@@ -492,11 +525,11 @@ class TimestampBatch {
    * TIME_FORMAT can put every event in the batch out of bounds, and one warning
    * per event would bury everything else.
    */
-  private reject(event: SplunkEvent, date: Date, rejection: string): SplunkEvent {
-    if (this.diagnostics && !this.reportedBounds.has(rejection)) {
+  private reject(date: Date, rejection: string): TimestampReading {
+    if (!this.reportedBounds.has(rejection)) {
       this.reportedBounds.add(rejection);
       const anchor = this.boundsAnchor;
-      this.diagnostics.push({
+      reportOnce(this.diagnostics, {
         code: 'timestamp-out-of-bounds',
         level: 'warning',
         message: `Timestamp ${date.toISOString()} is ${rejection}, so it was not used. Check TIME_FORMAT, TZ, and the sanity bounds (MAX_DAYS_AGO, MAX_DAYS_HENCE, MAX_DIFF_SECS_AGO, MAX_DIFF_SECS_HENCE).`,
@@ -505,67 +538,50 @@ class TimestampBatch {
         ...(anchor?.key !== undefined ? { directiveKey: anchor.key } : {}),
       });
     }
-    return this.inherit(event, `Timestamp ${date.toISOString()} rejected: ${rejection}`, 'out-of-bounds');
+    return this.inherit(`Timestamp ${date.toISOString()} rejected: ${rejection}`, 'out-of-bounds');
   }
 
   /** Accept a parsed timestamp, or reject it and fall back. */
-  private accept(
-    event: SplunkEvent,
-    parsed: ParsedTimestamp,
-    position: { start: number; end: number },
-    source: 'TIME_FORMAT' | 'auto-recognition',
-    format: string,
-    label: string,
-  ): SplunkEvent {
+  private accept(found: FoundTimestamp, parsed: ParsedTimestamp, label: string): TimestampReading {
     const { date } = parsed;
+    const { format } = found;
     const { rejection, note } = this.outOfBounds(date, format);
-    if (rejection !== null) return this.reject(event, date, rejection);
+    if (rejection !== null) return this.reject(date, rejection);
 
     this.lastResolved = date;
     this.lastWallDate = wallDate(parsed);
     this.formatCounts.set(format, (this.formatCounts.get(format) ?? 0) + 1);
-    const extra = this.extraMode === 'all' ? extraTimeFields(parsed, position.start, position.end) : {};
-    const fields = { ...event.fields };
-    for (const [name, value] of Object.entries(extra)) setField(fields, name, value);
-    const extraNames = Object.keys(extra);
+    const span = { start: found.start, end: found.end };
+    const fields = this.extraMode === 'all' ? extraTimeFields(parsed, this.inEvent ? span : undefined) : {};
+    const extraNames = Object.keys(fields);
     return {
-      ...event,
-      _time: granular(this.extraMode, date),
+      time: granular(this.extraMode, date),
       fields,
-      // What was read, for the Timestamp tab to probe once SEDCMD or an
-      // index-time transform has rewritten `_raw`.
-      timestampText: event._raw,
-      timestampSpan: position,
-      processingTrace: [
-        ...event.processingTrace,
-        {
-          processor: 'timestampExtractor',
-          phase: 'index-time' as const,
-          description: note !== undefined ? `${label} (${note})` : label,
-          timeSource: source,
-          timeFormat: format,
-          ...(extraNames.length > 0 ? { fieldsAdded: extraNames } : {}),
-        },
-      ],
+      searched: true,
+      span,
+      step: {
+        processor: 'timestampExtractor',
+        phase: 'index-time' as const,
+        description: note !== undefined ? `${label} (${note})` : label,
+        timeSource: found.source,
+        timeFormat: format,
+        ...(extraNames.length > 0 ? { fieldsAdded: extraNames } : {}),
+      },
     };
   }
 
-  /** Place one event from what the recogniser found in it. */
-  place(event: SplunkEvent, search: TimestampSearch): SplunkEvent {
+  /** Read one text from what the recogniser found in it. */
+  read(search: TimestampSearch): TimestampReading {
     if (!search.found) {
       // A match that will not parse is still a failure to read a timestamp, so
       // it inherits rather than leaving the event unplaced.
-      return this.inherit(event, notFound(search));
+      return this.inherit(notFound(search));
     }
-    const position = { start: search.start, end: search.end };
 
     if (search.source !== 'TIME_FORMAT') {
       return this.accept(
-        event,
+        search,
         search.parsed,
-        position,
-        'auto-recognition',
-        search.format,
         `Auto-recognized timestamp (${search.format}): ${search.parsed.date.toISOString()}`,
       );
     }
@@ -580,31 +596,37 @@ class TimestampBatch {
       parsed = supplied?.parsed ?? null;
       dateless = supplied?.how;
     }
-    if (!parsed) return this.inherit(event, `Could not parse "${search.text}" with TIME_FORMAT`);
+    if (!parsed) return this.inherit(`Could not parse "${search.text}" with TIME_FORMAT`);
 
     const label = `Extracted timestamp: ${parsed.date.toISOString()}`;
     return this.accept(
-      event,
+      search,
       parsed,
-      position,
-      'TIME_FORMAT',
-      format,
       dateless !== undefined ? `${label} (no date in the timestamp: ${dateless})` : label,
     );
   }
 }
 
-export function extractTimestamps(
-  events: SplunkEvent[],
+/**
+ * The timestamp stage for one text at a time: each call reads the next text
+ * of a sequence, and a text with no timestamp takes the time of the text
+ * before it, as an event takes the time of the event before it.
+ *
+ * `inEvent` false reads values that are not `_raw` (TIMESTAMP_FIELDS). A
+ * value is searched from its start with the default lookahead, because
+ * TIME_PREFIX and MAX_TIMESTAMP_LOOKAHEAD place a timestamp in `_raw`, and
+ * the fields have no timestartpos or timeendpos, which would point into the
+ * value and not into `_raw`.
+ *
+ * `ctx.now` stands in for index time: the MAX_DAYS_AGO/HENCE bounds are
+ * measured from it, a yearless format takes its year, and the fallback tail of
+ * the chain lands on it. Each warning is reported once per run.
+ */
+export function createTimestampReader(
   directives: ConfDirective[],
-  /**
-   * `ctx.now` stands in for index time: the MAX_DAYS_AGO/HENCE bounds are
-   * measured from it, a yearless format takes its year, and the fallback tail of
-   * the chain lands on it. `runPipeline` passes `PipelineOptions.now` so
-   * replayed data keeps being judged against the day it was recorded.
-   */
   ctx: RunContext,
-): SplunkEvent[] {
+  inEvent = true,
+): (text: string) => TimestampReading {
   const { diagnostics } = ctx;
   const now = new Date(ctx.now);
   const timeFormatDir = effectiveDirective(directives, 'TIME_FORMAT');
@@ -621,15 +643,16 @@ export function extractTimestamps(
 
   const configStep = datetimeConfigStep(directives, now);
   if (configStep !== null) {
-    return events.map((event) => ({
-      ...event,
-      _time: granular(extraMode, now),
-      fields: noTimestampFields(extraMode, event.fields),
-      processingTrace: [...event.processingTrace, { ...configStep, ...noTimestampAdded(extraMode) }],
-    }));
+    return () => ({
+      time: granular(extraMode, now),
+      fields: noTimestampFields(extraMode),
+      searched: false,
+      step: { ...configStep, ...noTimestampAdded(extraMode) },
+    });
   }
 
-  const location = readTimestampLocation(directives);
+  const inRaw = readTimestampLocation(directives);
+  const location = inEvent ? inRaw : { timeFormat: inRaw.timeFormat, lookahead: resolveLookahead(undefined) };
   const tz = tzDir?.value.trim();
   const { aliases: tzAlias, invalid: invalidAliases } = parseTzAlias(tzAliasDir?.value ?? '');
   warnInvalidTzAlias(tzAliasDir, invalidAliases, diagnostics);
@@ -651,6 +674,38 @@ export function extractTimestamps(
     parseOptions,
     boundsAnchor: timeFormatDir ?? tzDir,
     diagnostics,
+    inEvent,
   });
-  return events.map((event) => batch.place(event, finder.find(event._raw)));
+  return (text) => batch.read(finder.find(text));
+}
+
+/** `event` with `reading` applied: its `_time`, its time fields and its trace step. */
+function withReading(event: SplunkEvent, reading: TimestampReading): SplunkEvent {
+  const { time, step, fields: timeFields, searched, span } = reading;
+  const fields = { ...event.fields };
+  for (const [name, value] of Object.entries(timeFields)) setField(fields, name, value);
+  return {
+    ...event,
+    _time: time,
+    fields,
+    // What was read, for the Timestamp tab to probe once SEDCMD or an
+    // index-time transform has rewritten `_raw`.
+    ...(searched ? { timestampText: event._raw } : {}),
+    ...(span ? { timestampSpan: span } : {}),
+    processingTrace: [...event.processingTrace, step],
+  };
+}
+
+export function extractTimestamps(
+  events: SplunkEvent[],
+  directives: ConfDirective[],
+  /**
+   * `ctx.now` stands in for index time. `runPipeline` passes
+   * `PipelineOptions.now` so replayed data keeps being judged against the day
+   * it was recorded.
+   */
+  ctx: RunContext,
+): SplunkEvent[] {
+  const read = createTimestampReader(directives, ctx);
+  return events.map((event) => withReading(event, read(event._raw)));
 }

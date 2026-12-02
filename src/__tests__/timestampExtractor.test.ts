@@ -351,6 +351,16 @@ describe('extractTimestamps — timezone resolution (propslab#12)', () => {
     );
     expect(diags.filter((d) => d.code === 'timezone-unresolved')).toHaveLength(1);
   });
+
+  it('warns once for each distinct zone name that does not resolve', () => {
+    const diags: ValidationDiagnostic[] = [];
+    extractTimestamps(
+      [event('2024-01-15 10:00:00 XQZ a'), event('2024-01-15 10:00:01 QZX b'), event('2024-01-15 10:00:02 XQZ c')],
+      [dir('TIME_FORMAT', '%Y-%m-%d %H:%M:%S %Z')],
+      runCtx(FIXED_NOW, diags),
+    );
+    expect(diags.filter((d) => d.code === 'timezone-unresolved')).toHaveLength(2);
+  });
 });
 
 describe('propslab#163 — an event with no timestamp inherits the previous one', () => {
@@ -426,6 +436,12 @@ describe('propslab#85 — DATETIME_CONFIG', () => {
   it('is case-insensitive, as conf values are', () => {
     const e = extractTimestamps([event('x')], [dir('DATETIME_CONFIG', 'current')], runCtx(NOW))[0]!;
     expect(timeSource(e)).toBe('datetime-config-current');
+  });
+
+  it('records no timestamp text, because it read none', () => {
+    const [e] = extractTimestamps([event('2024-01-15 10:00:00 x')], [dir('DATETIME_CONFIG', 'NONE')], runCtx(NOW));
+    expect(e?.timestampText).toBeUndefined();
+    expect(e?.timestampSpan).toBeUndefined();
   });
 
   it('leaves extraction alone when it names a datetime.xml file', () => {
