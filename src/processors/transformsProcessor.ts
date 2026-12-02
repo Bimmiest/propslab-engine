@@ -327,6 +327,7 @@ function runRegexStanza(run: TransformsRun, state: EventState, site: StanzaSite)
     },
     phase,
     mayExplain: () => run.ctx.explanations.take(noOpDirectiveKey(noOpSite(site))),
+    memo: run.ctx.memo,
   });
 
   // Fires whether or not the transform matched: a DELIMS stanza reached

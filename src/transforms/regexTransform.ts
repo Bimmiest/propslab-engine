@@ -14,6 +14,7 @@ import { expandFormat, parseFormatPairs } from './format';
 import { keyCleaner } from './keyCleaning';
 import { normaliseDestKey } from './destKeys';
 import { applyDelimsExtraction } from './delims';
+import type { RunMemo } from '../runContext';
 
 export interface TransformResult {
   fields: Record<string, string | string[]>;
@@ -35,17 +36,6 @@ export interface TransformResult {
   limitHit?: string;
 }
 
-// Cache compiled regexes per stanza to avoid re-compiling on every event.
-// WeakMap so entries are GC'd when stanza objects are collected.
-//
-// Keyed on the PATTERN as well as the stanza. Keying on the stanza alone was
-// correct only by accident of lifecycle — parseConf builds fresh stanza objects
-// every run, so a stanza's REGEX could not change without invalidating the key —
-// and nothing said so. A caller that mutated a stanza in place, or reused a
-// ParsedConf across runs, would silently get the previous pattern back, and a
-// stale regex is a *valid* regex: no error, just quietly wrong extractions.
-const regexCache = new WeakMap<ConfStanza, Map<string, SplunkRegex | null>>();
-
 // These DEST_KEY targets are single-valued slots in Splunk's pipeline.
 // FORMAT is applied to the first match only — multi-value accumulation would
 // produce a mangled string (e.g. "auditd\nsourcetype::auditd\n…") that the
@@ -61,10 +51,6 @@ const SINGLE_VALUE_DEST_KEYS = new Set([
 ]);
 
 /**
- * The stanza's REGEX, compiled under the stanza's own MATCH_LIMIT and
- * DEPTH_LIMIT (Splunk's defaults when unset).
- */
-/**
  * A REGEX or FORMAT value as Splunk reads it: an index-time transform keeps
  * trailing whitespace, a search-time one drops it. This follows a capture on
  * Splunk 10.4.0, not the spec, which is silent (propslab ADR 0021). The parser keeps
@@ -75,19 +61,27 @@ function asRead(value: string, phase: Phase): string {
   return phase === 'index-time' ? value.trimStart() : value.trim();
 }
 
-function getCompiledRegex(transformStanza: ConfStanza, pattern: string): SplunkRegex | null {
-  let byPattern = regexCache.get(transformStanza);
-  if (!byPattern) {
-    byPattern = new Map();
-    regexCache.set(transformStanza, byPattern);
-  }
+/**
+ * The stanza's REGEX, compiled under the stanza's own MATCH_LIMIT and
+ * DEPTH_LIMIT (Splunk's defaults when unset). It is compiled once for each
+ * stanza in a run (`memo`), so that each event does not compile it again. With
+ * no memo it is compiled on each call, to the same regex.
+ *
+ * Keyed on the pattern and the limits as well as the stanza: a caller that
+ * changed a stanza in place would otherwise get the previous pattern back, and
+ * a stale regex is a valid regex, which extracts the wrong fields with no error.
+ */
+function getCompiledRegex(transformStanza: ConfStanza, pattern: string, memo: RunMemo | undefined): SplunkRegex | null {
   const matchLimit = effectiveValue(transformStanza.directives, 'MATCH_LIMIT');
   const depthLimit = effectiveValue(transformStanza.directives, 'DEPTH_LIMIT');
+  const compile = () => safeRegex(pattern, '', extractionLimits(matchLimit, depthLimit));
+  if (!memo) return compile();
+  const byPattern = memo.get('transform regex', transformStanza, () => new Map<string, SplunkRegex | null>());
   const key = `${matchLimit ?? ''}\u0000${depthLimit ?? ''}\u0000${pattern}`;
   const cached = byPattern.get(key);
   if (cached !== undefined) return cached;
 
-  const result = safeRegex(pattern, '', extractionLimits(matchLimit, depthLimit));
+  const result = compile();
   byPattern.set(key, result);
   return result;
 }
@@ -432,6 +426,8 @@ export interface RegexTransformOptions {
    * run's per-directive cap.
    */
   mayExplain?: () => boolean;
+  /** The run's memo, which keeps the compiled REGEX of each stanza for the run. */
+  memo?: RunMemo;
 }
 
 export function applyRegexTransform(
@@ -439,7 +435,7 @@ export function applyRegexTransform(
   transformStanza: ConfStanza,
   options: RegexTransformOptions = {},
 ): TransformResult {
-  const { onInvalidRegex, phase = 'index-time', mayExplain = () => true } = options;
+  const { onInvalidRegex, phase = 'index-time', mayExplain = () => true, memo } = options;
   const settings = readRegexSettings(transformStanza, phase);
   const { regexDir, sourceKeyDir } = settings;
   const cleanName = keyCleaner(transformStanza, settings.writeMeta, phase);
@@ -457,7 +453,7 @@ export function applyRegexTransform(
 
   const sourceValue = applyLookahead(resolveSourceValue(event, sourceKeyDir), transformStanza, phase);
   const pattern = asRead(regexDir.value, phase);
-  const compiled = getCompiledRegex(transformStanza, pattern);
+  const compiled = getCompiledRegex(transformStanza, pattern, memo);
   if (!compiled) {
     // The transform silently does nothing, so let the caller surface a diagnostic.
     onInvalidRegex?.(pattern);
