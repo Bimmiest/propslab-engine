@@ -14,7 +14,7 @@ import { FIXED_NOW } from './runCtx';
 type Fields = Record<string, string | string[]>;
 
 const value = (expr: string, fields: Fields = {}) =>
-  evaluateExpression(expr, makeEvent('raw', { fields }), undefined, 0);
+  evaluateExpression(expr, { event: makeEvent('raw', { fields }), now: 0 });
 
 const META: EventMetadata = { index: 'main', host: 'h', source: 's', sourcetype: 'st' };
 

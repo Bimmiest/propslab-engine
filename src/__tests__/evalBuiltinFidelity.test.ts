@@ -25,7 +25,7 @@ function event(fields: Fields): SplunkEvent {
   return makeEvent('raw', { fields });
 }
 
-const run = (expr: string, fields: Fields = {}) => evaluateExpression(expr, event(fields), undefined, 0);
+const run = (expr: string, fields: Fields = {}) => evaluateExpression(expr, { event: event(fields), now: 0 });
 
 // ── Citations ───────────────────────────────────────────
 
@@ -66,10 +66,14 @@ interface Todo {
 const rows: Row[] = [];
 const todos: Todo[] = [];
 
-/** One asserted row. */
-function row(fn: string, expr: string, expected: Row['expected'], doc: string, fields: Fields = {}): void {
-  rows.push({ fn, expr, expected, doc, fields });
-}
+/** Asserted rows over an event that holds `fields`. */
+const rowsOver =
+  (fields: Fields) =>
+  (fn: string, expr: string, expected: Row['expected'], doc: string): void => {
+    rows.push({ fn, expr, expected, doc, fields });
+  };
+/** One asserted row, over an event with no fields. */
+const row = rowsOver({});
 /** A case whose documented behaviour is unclear: listed, not asserted. */
 function todo(fn: string, expr: string, why: string, fields: Fields = {}): void {
   todos.push({ fn, expr, why, fields });
@@ -81,6 +85,7 @@ function nulls(fn: string, exprs: string[], doc: string = NULL_RULE): void {
 
 const MV_UNDOCUMENTED = 'the docs do not say what a multivalue argument does here';
 const MV_AB = { mv: ['a', 'b'] };
+const mvRow = rowsOver(MV_AB);
 
 // Text ────────────────────────────────────────────────────
 
@@ -155,9 +160,9 @@ todo('split', 'split(mv, ",")', MV_UNDOCUMENTED, MV_AB);
 todo('split', 'split("a,b", mv)', MV_UNDOCUMENTED, MV_AB);
 
 nulls('mvjoin', ['mvjoin(missing, ",")', 'mvjoin(mv, missing)']);
-row('mvjoin', 'mvjoin(mv, ",")', 'a,b', `${MV} > mvjoin(MVFIELD,STR)`, MV_AB);
-row('mvjoin', 'mvjoin(mv, "")', 'ab', `${MV} > mvjoin(MVFIELD,STR)`, MV_AB);
-row('mvjoin', 'mvjoin(mv, "😀")', 'a😀b', `${MV} > mvjoin(MVFIELD,STR)`, MV_AB);
+mvRow('mvjoin', 'mvjoin(mv, ",")', 'a,b', `${MV} > mvjoin(MVFIELD,STR)`);
+mvRow('mvjoin', 'mvjoin(mv, "")', 'ab', `${MV} > mvjoin(MVFIELD,STR)`);
+mvRow('mvjoin', 'mvjoin(mv, "😀")', 'a😀b', `${MV} > mvjoin(MVFIELD,STR)`);
 row('mvjoin', 'mvjoin("", ",")', '', `${MV} > mvjoin(MVFIELD,STR): a single empty value joins to itself`);
 todo('mvjoin', 'mvjoin("a", mv)', MV_UNDOCUMENTED, MV_AB);
 
@@ -227,12 +232,12 @@ row('isnull', 'isnull(missing)', true, `${INFO} > isnull(X)`);
 row('isnull', 'isnull("")', false, `${INFO} > isnull(X): an empty string is a value`);
 row('isnull', 'isnull(sqrt(-1))', true, UNDEFINED_IS_NULL);
 row('isnull', 'isnull(exp(1000))', false, OVERFLOW);
-row('isnull', 'isnull(mv)', false, `${INFO} > isnull(X): a field with values is not NULL`, MV_AB);
+mvRow('isnull', 'isnull(mv)', false, `${INFO} > isnull(X): a field with values is not NULL`);
 
 row('isnotnull', 'isnotnull(missing)', false, `${INFO} > isnotnull(X)`);
 row('isnotnull', 'isnotnull("")', true, `${INFO} > isnotnull(X): an empty string is a value`);
 row('isnotnull', 'isnotnull(sqrt(-1))', false, UNDEFINED_IS_NULL);
-row('isnotnull', 'isnotnull(mv)', true, `${INFO} > isnotnull(X)`, MV_AB);
+mvRow('isnotnull', 'isnotnull(mv)', true, `${INFO} > isnotnull(X)`);
 
 for (const [fn, yes] of [
   ['isint', '3'],
@@ -339,20 +344,14 @@ todo('sigfig', 'sigfig(3.14159)', 'not simulated (returns the value unrounded, w
 // Multivalue ──────────────────────────────────────────────
 
 row('mvcount', 'mvcount(missing)', null, `${MV} > mvcount(MVFIELD): NULL for a nonexistent field`);
-row('mvcount', 'mvcount(mv)', 2, `${MV} > mvcount(MVFIELD)`, MV_AB);
+mvRow('mvcount', 'mvcount(mv)', 2, `${MV} > mvcount(MVFIELD)`);
 row('mvcount', 'mvcount("😀")', 1, `${MV} > mvcount(MVFIELD): a single value counts as 1`);
 todo('mvcount', 'mvcount("")', 'the docs do not say whether an empty string is one value or none');
 
 row('mvindex', 'mvindex(missing, 0)', null, `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX): nothing to index is NULL`);
-row('mvindex', 'mvindex(mv, 0)', 'a', `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX): 0-based`, MV_AB);
-row(
-  'mvindex',
-  'mvindex(mv, -1)',
-  'b',
-  `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX): negative counts from the end`,
-  MV_AB,
-);
-row('mvindex', 'mvindex(mv, 0, 1)', ['a', 'b'], `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX)`, MV_AB);
+mvRow('mvindex', 'mvindex(mv, 0)', 'a', `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX): 0-based`);
+mvRow('mvindex', 'mvindex(mv, -1)', 'b', `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX): negative counts from the end`);
+mvRow('mvindex', 'mvindex(mv, 0, 1)', ['a', 'b'], `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX)`);
 row('mvindex', 'mvindex("", 0)', '', `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX): an empty string is a value`);
 row('mvindex', 'mvindex(split("😀,b", ","), 0)', '😀', `${MV} > mvindex(MVFIELD,STARTINDEX,ENDINDEX)`);
 todo('mvindex', 'mvindex(mv, missing)', 'the docs do not say what a NULL index gives', MV_AB);
@@ -361,7 +360,7 @@ todo('mvindex', 'mvindex(mv, mv)', MV_UNDOCUMENTED, MV_AB);
 
 todo('mvfilter', 'mvfilter(mv != "a")', 'not simulated (returns the field unfiltered, with a warning)', MV_AB);
 
-row('mvappend', 'mvappend(mv, "c")', ['a', 'b', 'c'], `${MV} > mvappend(...)`, MV_AB);
+mvRow('mvappend', 'mvappend(mv, "c")', ['a', 'b', 'c'], `${MV} > mvappend(...)`);
 row('mvappend', 'mvappend("😀", "a")', ['😀', 'a'], `${MV} > mvappend(...)`);
 row('mvappend', 'mvappend(missing, missing)', null, 'propslab#446: nothing to append is NULL, not an empty multivalue');
 row('mvappend', 'mvappend(missing, "a")', ['a'], 'propslab#446: a NULL argument adds no values');
@@ -386,23 +385,18 @@ row('mvsort', 'mvsort(missing)', null, 'propslab#446: a NULL argument is NULL, n
 todo('mvsort', 'mvsort("")', 'the docs do not say what a single empty string gives');
 
 row('mvfind', 'mvfind(missing, "a")', null, `${MV} > mvfind(MVFIELD,"REGEX"): no match is NULL`);
-row('mvfind', 'mvfind(mv, "b")', 1, `${MV} > mvfind(MVFIELD,"REGEX"): the 0-based index of the first match`, MV_AB);
-row('mvfind', 'mvfind(mv, "z")', null, `${MV} > mvfind(MVFIELD,"REGEX"): no match is NULL`, MV_AB);
+mvRow('mvfind', 'mvfind(mv, "b")', 1, `${MV} > mvfind(MVFIELD,"REGEX"): the 0-based index of the first match`);
+mvRow('mvfind', 'mvfind(mv, "z")', null, `${MV} > mvfind(MVFIELD,"REGEX"): no match is NULL`);
 row('mvfind', 'mvfind(split("x,😀", ","), "😀")', 1, `${MV} > mvfind(MVFIELD,"REGEX")`);
 todo('mvfind', 'mvfind(mv, missing)', 'the docs do not say what a NULL regex gives', MV_AB);
 todo('mvfind', 'mvfind("", "^$")', 'the docs do not say whether an empty string is a value to match');
 
-row('mvzip', 'mvzip(a, b, "-")', ['1-x', '2-y'], `${MV} > mvzip(MVFIELD_X,MVFIELD_Y,"Z")`, {
-  a: ['1', '2'],
-  b: ['x', 'y'],
-});
-row('mvzip', 'mvzip(a, b)', ['1,x', '2,y'], `${MV} > mvzip(MVFIELD_X,MVFIELD_Y,"Z"): comma by default`, {
-  a: ['1', '2'],
-  b: ['x', 'y'],
-});
+const zipRow = rowsOver({ a: ['1', '2'], b: ['x', 'y'] });
+zipRow('mvzip', 'mvzip(a, b, "-")', ['1-x', '2-y'], `${MV} > mvzip(MVFIELD_X,MVFIELD_Y,"Z")`);
+zipRow('mvzip', 'mvzip(a, b)', ['1,x', '2,y'], `${MV} > mvzip(MVFIELD_X,MVFIELD_Y,"Z"): comma by default`);
 row('mvzip', 'mvzip("😀", "b", "")', ['😀b'], `${MV} > mvzip(MVFIELD_X,MVFIELD_Y,"Z")`);
 row('mvzip', 'mvzip(missing, "b")', null, 'propslab#446: a NULL argument is NULL, not an empty multivalue');
-row('mvzip', 'mvzip(mv, missing)', null, 'propslab#446: a NULL argument is NULL, not an empty multivalue', MV_AB);
+mvRow('mvzip', 'mvzip(mv, missing)', null, 'propslab#446: a NULL argument is NULL, not an empty multivalue');
 todo('mvzip', 'mvzip(mv, mv, missing)', 'the docs do not say what a NULL delimiter gives', MV_AB);
 
 // Cryptographic and time (not simulated / clock) ──────────
@@ -441,8 +435,9 @@ nulls('like', ['like(missing, "%")', 'like("a", missing)']);
 row('like', 'like("", "%")', true, `${COND} > like(TEXT,PATTERN): % matches any run, including none`);
 row('like', 'like("", "_")', false, `${COND} > like(TEXT,PATTERN): _ matches exactly one character`);
 row('like', 'like("abc", "a_c")', true, `${COND} > like(TEXT,PATTERN)`);
-row('like', 'like(s, "%ERROR%")', true, 'propslab#447: % matches across newlines', { s: 'first\nERROR here\nlast' });
-row('like', 'like(s, "abc")', false, 'propslab#447: a trailing newline defeats an exact match', { s: 'abc\n' });
+const likeRow = (s: string) => rowsOver({ s });
+likeRow('first\nERROR here\nlast')('like', 'like(s, "%ERROR%")', true, 'propslab#447: % matches across newlines');
+likeRow('abc\n')('like', 'like(s, "abc")', false, 'propslab#447: a trailing newline defeats an exact match');
 todo(
   'like',
   'like("😀", "_")',
@@ -496,13 +491,7 @@ todo('validate', 'validate(mv, "x")', MV_UNDOCUMENTED, MV_AB);
 row('coalesce', 'coalesce(missing, missing)', null, `${COND} > coalesce(X,...): all NULL is NULL`);
 row('coalesce', 'coalesce(missing, "")', '', `${COND} > coalesce(X,...): an empty string is not NULL`);
 row('coalesce', 'coalesce(missing, "😀")', '😀', `${COND} > coalesce(X,...)`);
-row(
-  'coalesce',
-  'coalesce(missing, mv)',
-  ['a', 'b'],
-  `${COND} > coalesce(X,...): the first non-NULL value, as it is`,
-  MV_AB,
-);
+mvRow('coalesce', 'coalesce(missing, mv)', ['a', 'b'], `${COND} > coalesce(X,...): the first non-NULL value, as it is`);
 
 // ── The checks ──────────────────────────────────────────
 

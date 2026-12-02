@@ -132,7 +132,9 @@ function evalIn(node: NodeOf<'in'>, ctx: EvalCtx): EvalValue {
   // `mv IN (5)` is false where `mv IN ("5")` may be true (propslab#522).
   // `some` stops at the first match — no need to evaluate the rest of the list.
   const type = staticType(node.value);
-  const match = node.list.some((n) => compare(left, evalNode(n, ctx), '=', type, staticType(n)) === true);
+  const match = node.list.some(
+    (n) => compare(left, evalNode(n, ctx), '=', { left: type, right: staticType(n) }) === true,
+  );
   return node.negate ? !match : match;
 }
 
@@ -152,13 +154,10 @@ export function evalNode(node: Node, ctx: EvalCtx): EvalValue {
         : arith(l, r, node.op as '-' | '*' | '/' | '%');
     }
     case 'compare':
-      return compare(
-        evalNode(node.left, ctx),
-        evalNode(node.right, ctx),
-        node.op,
-        staticType(node.left),
-        staticType(node.right),
-      );
+      return compare(evalNode(node.left, ctx), evalNode(node.right, ctx), node.op, {
+        left: staticType(node.left),
+        right: staticType(node.right),
+      });
     case 'neg': {
       // NULL and non-numeric operands propagate as NULL (Splunk): -null, -"abc" = null.
       const n = numArg(evalNode(node.operand, ctx));
@@ -246,13 +245,7 @@ function evalCall(name: string, argNodes: Node[], ctx: EvalCtx): EvalValue {
   }
 }
 
-export function evaluateExpression(
-  expr: string,
-  event: SplunkEvent,
-  onStubWarning: ((fn: string) => void) | undefined,
-  /** What now()/time() return, in epoch ms: the run's clock. */
-  now: number,
-  onRegexError?: (fn: string, pattern: string) => void,
-): EvalValue {
-  return evalNode(parseExpression(expr), { event, now, onStubWarning, onRegexError });
+/** The value of `expr` for the event and the clock of `ctx`. */
+export function evaluateExpression(expr: string, ctx: EvalCtx): EvalValue {
+  return evalNode(parseExpression(expr), ctx);
 }

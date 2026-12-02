@@ -21,7 +21,7 @@ function event(fields: Record<string, string> = {}): SplunkEvent {
 }
 
 const value = (expr: string, fields: Record<string, string> = {}) =>
-  evaluateExpression(expr, event(fields), undefined, 0);
+  evaluateExpression(expr, { event: event(fields), now: 0 });
 
 describe('eval reads strings as decimal numbers only (propslab#358)', () => {
   // A non-numeric string beside a number is NULL under + and every

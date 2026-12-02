@@ -109,7 +109,7 @@ describe('like() reports a pattern the guard refuses (propslab#303)', () => {
 });
 
 describe('like() and LIKE on text with newlines (propslab#447)', () => {
-  const value = (expr: string, s: string) => evaluateExpression(expr, event({ s }), undefined, FIXED_NOW);
+  const value = (expr: string, s: string) => evaluateExpression(expr, { event: event({ s }), now: FIXED_NOW });
 
   it.each([
     ['first\nERROR here\nlast', '%ERROR%', true],
