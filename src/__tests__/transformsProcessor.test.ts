@@ -87,8 +87,8 @@ describe('applyTransforms — unknown DEST_KEY warning (SEM-11)', () => {
   const unknownMsg = (d: ValidationDiagnostic) => d.code === 'dest-key-unknown';
 
   // The one warning about an unknown key is the config-time lint's ("has no
-  // routing effect"); the run-time stage used to add a second that said the
-  // preview treats it as a field name (propslab#477).
+  // routing effect"). The run-time stage adds no second warning, and does not
+  // treat the key as a field name (propslab#477).
   it('does not warn at run time for a key outside the documented set, and writes no field', () => {
     const diags: ValidationDiagnostic[] = [];
     const conf = transformsConf('route', { REGEX: '(.*)', FORMAT: '$1', DEST_KEY: 'MetaData:Bogus' });

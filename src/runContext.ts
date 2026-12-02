@@ -2,11 +2,11 @@
 // runContext.ts
 // The state one pipeline run shares across its stages.
 //
-// Stages used to take `now` and the diagnostics list as optional positional
-// parameters defaulting to `Date.now()` and a fresh array, so a call site that
-// dropped one got a silently different result (propslab#416), and each stage kept its
-// own "already warned" sets, which forgot between calls (propslab#418). `runPipeline`
-// builds one of these and every stage reads its run state from it.
+// `runPipeline` builds one of these and every stage reads its run state from
+// it. A stage takes no optional `now` or diagnostics list of its own: a default
+// of `Date.now()` or a fresh array gives a call site that drops one a silently
+// different result (propslab#416). A stage keeps no "already warned" set of its
+// own either, because such a set forgets between calls (propslab#418).
 // ---------------------------------------------------------------------------
 
 import type { RunStage } from './runStages';

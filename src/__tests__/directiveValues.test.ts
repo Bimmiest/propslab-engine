@@ -231,7 +231,7 @@ describe('transforms diagnostics point at the definition that took effect (was: 
     }).diagnostics;
 
   it('an unknown DEST_KEY is reported on the line that set it', () => {
-    // The config-time lint is the one report: the router no longer adds its own (propslab#477).
+    // The config-time lint is the one report: the router adds none of its own (propslab#477).
     const diags = run('[t1]\nREGEX = (\\w+)\nDEST_KEY = queue\nDEST_KEY = not_a_key\nFORMAT = x\n').filter(
       (x) => x.code === 'dest-key-unknown',
     );

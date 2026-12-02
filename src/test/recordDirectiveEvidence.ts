@@ -1,10 +1,10 @@
 // Setup file: records which directive keys each test file actually feeds to
 // `runPipeline`, for `src/__tests__/directiveEvidence.test.ts`.
 //
-// Why a recorder rather than a search of the test sources. "This directive is
-// exercised" used to mean "its name followed by `=` appears somewhere in any
-// test file", which a lint test, a registry test or a comment satisfies without
-// the engine ever running the directive (propslab#505). What counts is the parsed conf
+// Why a recorder rather than a search of the test sources. A search reads
+// "this directive is exercised" as "its name followed by `=` appears somewhere
+// in any test file", which a lint test, a registry test or a comment satisfies
+// without the engine ever running the directive (propslab#505). What counts is the parsed conf
 // that reaches the pipeline, so that is what is recorded: `runPipeline` is
 // wrapped, each conf it is handed is run through the real `parseConf`, and the
 // directive keys found go to a file named for the calling test file.

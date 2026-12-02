@@ -55,8 +55,9 @@ describe('FIELDALIAS — never binds an inherited member (propslab#120)', () => 
       [dir('FIELDALIAS-x', 'toString AS dvc', 'FIELDALIAS', 'x')],
       runCtx(FIXED_NOW),
     )[0]!;
-    // Previously `dvc` was set to Object.prototype.toString — a JS function in
-    // the field bag, which then fails to structured-clone out of the worker.
+    // A lookup that reaches the prototype sets `dvc` to
+    // Object.prototype.toString — a JS function in the field bag, which then
+    // fails to structured-clone out of the worker.
     expect(hasField(r.fields, 'dvc')).toBe(false);
   });
 
