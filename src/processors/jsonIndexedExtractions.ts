@@ -27,8 +27,8 @@ export function extractJsonFields(events: SplunkEvent[], directives: ConfDirecti
     const sourceKeys: Record<string, string> = {};
     const opts = { stripLeadingUnderscore: true, sourceKeys, trimArrayBraces };
     const depthTruncated = Array.isArray(obj)
-      ? flattenArray(obj as unknown[], fields, added, '', 0, opts)
-      : flattenJson(obj as Record<string, unknown>, fields, added, '', 0, opts);
+      ? flattenArray(obj as unknown[], fields, added, opts)
+      : flattenJson(obj as Record<string, unknown>, fields, added, opts);
 
     return {
       ...event,

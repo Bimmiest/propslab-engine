@@ -61,7 +61,12 @@ function continuationFlags(lines: string[]): boolean[] {
 }
 
 /** Index of the last line in [from, to) that `re` matches and that is not a continuation line, or -1. */
-function lastIndexMatching(lines: string[], continued: boolean[], re: RegExp, from: number, to: number): number {
+function lastIndexMatching(
+  lines: string[],
+  continued: boolean[],
+  re: RegExp,
+  { from, to }: { from: number; to: number },
+): number {
   for (let i = to - 1; i >= from; i--) if (!continued[i] && re.test(lines[i] ?? '')) return i;
   return -1;
 }
@@ -80,7 +85,7 @@ export function upsertDirectiveInStanza(propsText: string, stanzaName: string, k
   // A stanza may be split over several blocks, and a key over several lines;
   // the last definition wins, so that is the one to edit.
   const continued = continuationFlags(lines);
-  const headerIdx = lastIndexMatching(lines, continued, headerRe, 0, lines.length);
+  const headerIdx = lastIndexMatching(lines, continued, headerRe, { from: 0, to: lines.length });
 
   if (headerIdx === -1) {
     return appendStanza(propsText, `[${stanzaName}]\n${directiveLine}`);
@@ -91,7 +96,7 @@ export function upsertDirectiveInStanza(propsText: string, stanzaName: string, k
   while (end < lines.length && (continued[end] || !/^\s*\[.+\]\s*$/.test(lines[end] ?? ''))) end++;
 
   const keyRe = new RegExp(`^\\s*${escapeRegex(key)}\\s*=`);
-  const keyIdx = lastIndexMatching(lines, continued, keyRe, headerIdx + 1, end);
+  const keyIdx = lastIndexMatching(lines, continued, keyRe, { from: headerIdx + 1, to: end });
   if (keyIdx !== -1) {
     // The old definition spans its continuation lines too; replacing only the
     // first physical line would leave the rest behind as orphans.

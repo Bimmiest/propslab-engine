@@ -57,7 +57,10 @@ export function applyKvMode(events: SplunkEvent[], directives: ConfDirective[], 
           if (whole.kind === 'parsed') depthWarning = flattenParsed(whole.value, newFields, added);
           else if (whole.kind === 'invalid') parseError = whole.error;
         }
-        missedPastCap = extractKeyValueCapped(event._raw, newFields, added, mode === 'auto_escaped', trimSpaces);
+        missedPastCap = extractKeyValueCapped(event._raw, newFields, added, {
+          escaped: mode === 'auto_escaped',
+          trimSpaces,
+        });
         break;
       }
     }
@@ -205,7 +208,7 @@ function parseWholeJson(raw: string): WholeJsonResult {
 
 /** Flatten an already-parsed JSON value (object or array). Returns true if depth limit hit. */
 function flattenParsed(parsed: unknown, fields: Record<string, string | string[]>, added: string[]): boolean {
-  if (Array.isArray(parsed)) return flattenArray(parsed, fields, added, '');
+  if (Array.isArray(parsed)) return flattenArray(parsed, fields, added);
   if (parsed !== null && typeof parsed === 'object') {
     return flattenJson(parsed as Record<string, unknown>, fields, added);
   }
@@ -251,23 +254,24 @@ function extractJson(raw: string, fields: Record<string, string | string[]>, add
   return { depthLimited: false, parseError: whole.kind === 'invalid' ? whole.error : undefined };
 }
 
-function addMvField(
-  fields: Record<string, string | string[]>,
-  added: string[],
+/** Where a multivalue extraction writes: the field bag, the names it added, and a set of those names. */
+interface MvFields {
+  fields: Record<string, string | string[]>;
+  added: string[];
   /** The keys in `added`, kept alongside it so the check is not a scan of the list. */
-  seen: Set<string>,
-  key: string,
-  value: string,
-): void {
+  seen: Set<string>;
+}
+
+function addMvField(into: MvFields, key: string, value: string): void {
   // hasOwn-guarded + `__proto__`-safe so a key like `toString` is stored as a
   // real field instead of reading back the inherited Object.prototype member.
-  addFieldValue(fields, key, value);
+  addFieldValue(into.fields, key, value);
   // Record the key whether the field was created or gained another value: the
   // caller drops its whole field bag when `added` is empty, so an append that
   // went unrecorded was silently thrown away.
-  if (!seen.has(key)) {
-    seen.add(key);
-    added.push(key);
+  if (!into.seen.has(key)) {
+    into.seen.add(key);
+    into.added.push(key);
   }
 }
 
@@ -294,9 +298,9 @@ function extractXml(raw: string, fields: Record<string, string | string[]>, adde
   // the two name fields the same way; here every pair accumulates as a
   // multivalue field, so repeated data is not first-wins in one place and
   // multivalue in another.
-  const seen = new Set(added);
+  const into: MvFields = { fields, added, seen: new Set(added) };
   for (const el of roots) {
-    for (const { name, value } of walkXmlFields(el, 'xml')) addMvField(fields, added, seen, name, value);
+    for (const { name, value } of walkXmlFields(el, 'xml')) addMvField(into, name, value);
   }
 }
 
@@ -357,23 +361,27 @@ function extractKeyValueCapped(
   raw: string,
   fields: Record<string, string | string[]>,
   added: string[],
-  escaped: boolean,
-  trimSpaces: boolean,
+  quoting: KvQuoting,
 ): string[] {
   const head = raw.slice(0, KV_MAXCHARS);
-  extractKeyValue(head, fields, added, escaped, trimSpaces);
+  extractKeyValue(head, fields, added, quoting);
   if (head.length === raw.length) return [];
   const missed: string[] = [];
-  extractKeyValue(raw, { ...fields }, missed, escaped, trimSpaces);
+  extractKeyValue(raw, { ...fields }, missed, quoting);
   return missed;
+}
+
+/** How the key=value pass reads a quoted value: backslash escapes (auto_escaped), and KV_TRIM_SPACES. */
+interface KvQuoting {
+  escaped: boolean;
+  trimSpaces: boolean;
 }
 
 function extractKeyValue(
   raw: string,
   fields: Record<string, string | string[]>,
   added: string[],
-  escaped: boolean,
-  trimSpaces: boolean,
+  { escaped, trimSpaces }: KvQuoting,
 ): void {
   // Match key="value" and key='value' in ONE left-to-right pass, alternating on
   // the quote character, rather than a double-quoted sweep followed by a
@@ -485,7 +493,7 @@ function extractKeyValue(
  */
 function extractMultiKv(raw: string, fields: Record<string, string | string[]>, added: string[]): void {
   const isSeparator = (line: string) => /^[\s\-=_|+]+$/.test(line);
-  const seen = new Set(added);
+  const into: MvFields = { fields, added, seen: new Set(added) };
   const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length < 2) return;
 
@@ -508,7 +516,7 @@ function extractMultiKv(raw: string, fields: Record<string, string | string[]>, 
     if (tokens.length === cols.length) {
       for (const [c, col] of cols.entries()) {
         const value = tokens[c]?.[0];
-        if (value) addMvField(fields, added, seen, col.name, value);
+        if (value) addMvField(into, col.name, value);
       }
       continue;
     }
@@ -520,7 +528,7 @@ function extractMultiKv(raw: string, fields: Record<string, string | string[]>, 
     for (const [c, col] of cols.entries()) {
       const end = cols[c + 1]?.start ?? line.length;
       const value = line.slice(col.start, end).trim();
-      if (value) addMvField(fields, added, seen, col.name, value);
+      if (value) addMvField(into, col.name, value);
     }
   }
 }
