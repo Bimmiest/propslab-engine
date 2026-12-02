@@ -113,17 +113,16 @@ function lineAtOffset(newlines: number[], offset: number): number {
 }
 
 /**
- * Warn when a line-merging break pattern was supplied but could not be compiled.
+ * Warn that a line-merging break pattern was supplied but could not be compiled.
  * The option is then dropped, which quietly rewrites event boundaries.
  */
 function warnUncompilableBreakPattern(
   key: 'BREAK_ONLY_BEFORE' | 'MUST_BREAK_AFTER' | 'MUST_NOT_BREAK_AFTER',
   pattern: string | undefined,
-  compiled: SplunkRegex | null,
   directives: ConfDirective[],
   diagnostics?: DiagnosticSink,
 ): void {
-  if (!diagnostics || pattern === undefined || compiled !== null) return;
+  if (!diagnostics || pattern === undefined) return;
   diagnostics.push({
     code: 'regex-invalid',
     level: 'warning',
@@ -220,9 +219,14 @@ export function splitSegments(
   rawData: string,
   pattern: string,
   directives: ConfDirective[],
-  diagnostics?: DiagnosticSink,
-  /** Stop once this many segments are found; the rest of the input is not split. */
-  maxSegments = Infinity,
+  {
+    diagnostics,
+    maxSegments = Infinity,
+  }: {
+    diagnostics?: DiagnosticSink | undefined;
+    /** Stop once this many segments are found; the rest of the input is not split. */
+    maxSegments?: number | undefined;
+  } = {},
 ): Segment[] {
   const lineBreakerRegex = safeRegex(pattern);
   // breakLines resolves a LINE_BREAKER that does not compile to the default
@@ -334,7 +338,7 @@ function compileBreakPattern(
   // A pattern that will not compile silently drops the option and falls back to
   // date-only breaking, changing every event boundary with no indication why.
   // LINE_BREAKER already warns in the same situation; these must too.
-  warnUncompilableBreakPattern(key, pattern, compiled, directives, diagnostics);
+  if (compiled === null) warnUncompilableBreakPattern(key, pattern, directives, diagnostics);
   return compiled;
 }
 
@@ -583,7 +587,10 @@ export function breakLines(
   // Unmerged, each segment is an event, so splitting stops one past the cap:
   // that one shows the cap was reached and where the dropped input starts.
   const maxEvents = ctx.limits.maxEvents;
-  const segments = splitSegments(rawData, pattern, directives, diagnostics, shouldLineMerge ? Infinity : maxEvents + 1);
+  const segments = splitSegments(rawData, pattern, directives, {
+    diagnostics,
+    maxSegments: shouldLineMerge ? Infinity : maxEvents + 1,
+  });
   const [firstSegment, ...restSegments] = segments;
   if (firstSegment === undefined) {
     return [];
