@@ -232,9 +232,9 @@ describe('matchStanzas — `|` alternation and `( )` scoping (propslab#284, prop
   });
 
   it('matches nothing with `|` in a pattern that has no wildcard', () => {
-    // propslab#442 corrected this. These patterns used to be read as alternations
-    // with no wildcard in them; Splunk compares such a pattern as written, and
-    // one containing `|` then matches no source at all.
+    // These patterns are not alternations: Splunk compares a pattern with no
+    // wildcard as written, and one containing `|` then matches no source at
+    // all (propslab#442).
     const scoped = source('/var/log/(messages|secure)');
     expect(matches(scoped, at('/var/log/secure'))).toBe(false);
     expect(matches(scoped, at('/var/log/messages'))).toBe(false);
@@ -276,9 +276,9 @@ describe('matchStanzas — backslashes in a source pattern (propslab#303, propsl
   });
 
   it('compares a pattern with no wildcard as written, so `\\` there is two backslashes', () => {
-    // propslab#442 corrected this. It used to read `\\` as one backslash in every
-    // pattern, matching `C:\logs\app.log` and not the source spelled as the
-    // stanza is.
+    // `\\` is one backslash only in a pattern with a wildcard. Read as one here,
+    // the stanza matches `C:\logs\app.log` and not the source spelled as the
+    // stanza is (propslab#442).
     expect(matches(source(SPEC_WINDOWS), at('C:\\\\logs\\\\app.log'))).toBe(true);
     expect(matches(source(SPEC_WINDOWS), at('C:\\logs\\app.log'))).toBe(false);
   });
@@ -288,8 +288,8 @@ describe('matchStanzas — backslashes in a source pattern (propslab#303, propsl
   });
 
   it('compares backslashes one for one in a pattern with no wildcard', () => {
-    // propslab#442 corrected this. Backslashes used to pair up as escapes, so three
-    // matched two; compared as written, three match only three.
+    // Backslashes do not pair up as escapes here, which lets three match two.
+    // Compared as written, three match only three (propslab#442).
     expect(matches(source('a\\\\\\b'), at('a\\\\\\b'))).toBe(true);
     expect(matches(source('a\\\\\\b'), at('a\\\\b'))).toBe(false);
   });
@@ -360,8 +360,8 @@ describe('matchStanzas — ASCII order breaks a full tie (propslab#318)', () => 
 // win.
 describe('matchStanzas — no specificity rule before ASCII order (propslab#443)', () => {
   it('lets the ASCII-first pattern win over a more specific one', () => {
-    // propslab#443 corrected this. The stanza with more literal characters used to
-    // rank first, so `/var/log/x443/...` won.
+    // The count of literal characters does not rank a stanza. With such a rule,
+    // `/var/log/x443/...` wins here (propslab#443).
     const stanzas = [source('/var/log/x443/...'), source('.../app443.log')];
     const expected = ['source::.../app443.log', 'source::/var/log/x443/...'];
     expect(order(stanzas, at('/var/log/x443/sub/app443.log'))).toEqual(expected);

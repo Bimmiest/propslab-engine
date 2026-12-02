@@ -64,8 +64,8 @@ class Parser {
   /**
    * Take the next token. Running off the end is a syntax error in the input, not
    * a condition callers handle — every caller reached this point because `peek()`
-   * showed them a token, or because the grammar requires one here. Previously the
-   * out-of-range read was typed as `Token` and surfaced as a raw
+   * showed them a token, or because the grammar requires one here. The throw is
+   * here because an out-of-range read that passes as a `Token` surfaces as a raw
    * "cannot read property 'value' of undefined" further downstream.
    */
   private consume(): Token {

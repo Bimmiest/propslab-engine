@@ -266,8 +266,8 @@ function groupTextInThrees(text: string): string {
  * tostring(X, "hex") and tostring(X, "binary"), for an integer only: a number
  * with a fraction is NULL (propslab#446). Hex is upper case after a 0x prefix, as the
  * Search Reference's tostring(15,"hex") → "0xF" shows, and a negative number
- * is written as its 64-bit two's complement (propslab#446). Binary has no prefix, as
- * its tostring(9,"binary") → "1001" shows, and is NULL for a negative (propslab#446).
+ * is written as its 64-bit two's complement. Binary has no prefix, as its
+ * tostring(9,"binary") → "1001" shows, and is NULL for a negative.
  */
 function integerString(val: number, format: 'hex' | 'binary'): EvalValue {
   if (!Number.isInteger(val)) return null;

@@ -113,8 +113,8 @@ describe('sedPattern', () => {
   });
 });
 
-// Each command is attributed under its own class name (propslab#511: the parsed command
-// used to carry an empty className that the caller then overwrote).
+// Each command is attributed under its own class name, which the parsed
+// command carries itself (propslab#511).
 describe('applySedCommands — trace attribution', () => {
   it('names each trace step after the SEDCMD class that changed the event', () => {
     const e = applySedCommands(
