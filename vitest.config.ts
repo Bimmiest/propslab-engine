@@ -54,6 +54,10 @@ export default defineConfig({
     // to start after they have all finished. `groupOrder` is what guarantees
     // that: projects in the same group run together, groups run lowest first.
     // See src/test/recordDirectiveEvidence.ts.
+    //
+    // No project uses group 0. Vitest takes a project with group 0 and one
+    // worker out of its group and runs it after all the groups, and a host
+    // with two CPUs gets one worker. There `unit` would run after `evidence` (#47).
     projects: [
       {
         extends: true,
@@ -61,7 +65,7 @@ export default defineConfig({
           name: 'unit',
           include: UNIT_TESTS,
           exclude: [...configDefaults.exclude, EVIDENCE_TEST],
-          sequence: { groupOrder: 0 },
+          sequence: { groupOrder: 1 },
         },
       },
       {
@@ -69,7 +73,7 @@ export default defineConfig({
         test: {
           name: 'evidence',
           include: [EVIDENCE_TEST],
-          sequence: { groupOrder: 1 },
+          sequence: { groupOrder: 2 },
         },
       },
     ],
