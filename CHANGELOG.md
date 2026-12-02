@@ -8,6 +8,15 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+## 0.5.1 — 2026-12-02
+
+### Changed
+
+- The source of the timestamp parser, the indexed extractions and the eval
+  functions is in smaller files. The exports of `src/index.ts` and the
+  behaviour do not change. A consumer that reads the source sees new file
+  paths ([#3](https://github.com/Bimmiest/propslab-engine/issues/3)).
+
 ## 0.5.0 — 2026-11-16
 
 ### Added
