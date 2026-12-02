@@ -438,6 +438,12 @@ describe('propslab#85 — DATETIME_CONFIG', () => {
     expect(timeSource(e)).toBe('datetime-config-current');
   });
 
+  it('records no timestamp text, because it read none', () => {
+    const [e] = extractTimestamps([event('2024-01-15 10:00:00 x')], [dir('DATETIME_CONFIG', 'NONE')], runCtx(NOW));
+    expect(e?.timestampText).toBeUndefined();
+    expect(e?.timestampSpan).toBeUndefined();
+  });
+
   it('leaves extraction alone when it names a datetime.xml file', () => {
     // That file is unreachable from a browser, so the normal path runs and the
     // directive keeps its declared limitation rather than silently meaning CURRENT.
