@@ -22,6 +22,7 @@
  * It does NOT catch alternation-overlap forms such as `(a|aa)+`, so an empty
  * verdict proves nothing.
  */
+import { BoundedLru } from './boundedLru';
 import { classEnd } from './regexSyntax';
 
 const REDOS_NESTED_GROUP = /\((?:[^()\\]|\\.)*[*+][^()]*\)(?:[*+]|\{\d+,?\d*\})/;
@@ -330,39 +331,17 @@ function hasAmbiguousRepetition(source: string, depth: number): boolean {
  * pure function of the source and the expensive part.
  *
  * Bounded so a long session over pathological input cannot grow it without
- * limit. A Map preserves insertion order, so evicting the first key is FIFO.
- *
- * Bounded in bytes too. A pattern cut out of a larger text (a directive's
- * value, trimmed) is, in V8, a view into that whole text, and a view kept
- * as a key keeps the whole text alive: 500 keys cut from megabyte confs held
- * gigabytes. So a key is stored as a copy of its own (`detached`), and a
- * pattern too long for the full analysis, whose cheap check is not worth
- * remembering, is not stored at all. At most 500 keys of 2,000 characters.
+ * limit; the oldest verdict goes first. Bounded in bytes too: the cache keeps
+ * a copy of each key, and a pattern too long for the full analysis, whose
+ * cheap check is not worth remembering, is not stored at all. At most 500
+ * keys of 2,000 characters.
  */
 const REDOS_VERDICT_CACHE_LIMIT = 500;
-const redosVerdictCache = new Map<string, boolean>();
-
-/**
- * `text` as a string sharing no storage with anything else. A JSON round
- * trip builds a new string from the characters, where `slice`, `trim` and
- * concatenation may return a view of, or a rope over, their input.
- */
-export function detached(text: string): string {
-  return JSON.parse(JSON.stringify(text)) as string;
-}
+const redosVerdictCache = new BoundedLru<boolean>(REDOS_VERDICT_CACHE_LIMIT, { insertionOrder: true });
 
 export function hasReDoSRisk(pattern: string): boolean {
   if (pattern.length > REDOS_ANALYSIS_MAX_LENGTH) return computeReDoSRisk(pattern);
-  const cached = redosVerdictCache.get(pattern);
-  if (cached !== undefined) return cached;
-
-  const verdict = computeReDoSRisk(pattern);
-  if (redosVerdictCache.size >= REDOS_VERDICT_CACHE_LIMIT) {
-    const oldest = redosVerdictCache.keys().next().value;
-    if (oldest !== undefined) redosVerdictCache.delete(oldest);
-  }
-  redosVerdictCache.set(detached(pattern), verdict);
-  return verdict;
+  return redosVerdictCache.getOrCompute(pattern, computeReDoSRisk);
 }
 
 function computeReDoSRisk(pattern: string): boolean {

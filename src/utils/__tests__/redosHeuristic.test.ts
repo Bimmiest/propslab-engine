@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { detached, hasReDoSRisk } from '../redosHeuristic';
+import { detached } from '../boundedLru';
+import { hasReDoSRisk } from '../redosHeuristic';
 
 // The heuristic is advisory now — it ranks the MCP server's timeout suspects —
 // so these pin its verdicts only; no pattern is refused on its word.
