@@ -61,9 +61,6 @@
     "src/processors/rawMutationAttribution.ts": {
       "max-params": 1
     },
-    "src/processors/timestampExtractor.ts": {
-      "max-params": 1
-    },
     "src/processors/transformsProcessor.ts": {
       "max-params": 8
     },

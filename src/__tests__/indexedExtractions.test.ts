@@ -737,6 +737,17 @@ describe('TIMESTAMP_FIELDS beyond the delimited formats, and its fallback (props
     expect(diagnostics.filter((d) => d.code === 'timestamp-out-of-bounds')).toHaveLength(1);
   });
 
+  it('warns for a value out of bounds at a different time than the one the timestamp stage rejected', () => {
+    const { diagnostics } = runPipeline(
+      'a,b\n2010-01-01,2011-01-01\n',
+      { index: 'main', host: 'h', source: 's', sourcetype: 'st' },
+      '[st]\nINDEXED_EXTRACTIONS = csv\nTZ = UTC\nTIMESTAMP_FIELDS = b\nTIME_FORMAT = %Y-%m-%d\n',
+      '',
+      { perEventPipeline: false, captureOffsets: false, now: Date.parse('2020-01-01T00:00:00Z') },
+    );
+    expect(diagnostics.filter((d) => d.code === 'timestamp-out-of-bounds')).toHaveLength(2);
+  });
+
   // Without TIMESTAMP_FIELDS, w3c reads its timestamp from the date and time
   // columns and does not scan the row. props.conf.spec does not document this
   // default; propslab#444 established it.

@@ -351,6 +351,16 @@ describe('extractTimestamps — timezone resolution (propslab#12)', () => {
     );
     expect(diags.filter((d) => d.code === 'timezone-unresolved')).toHaveLength(1);
   });
+
+  it('warns once for each distinct zone name that does not resolve', () => {
+    const diags: ValidationDiagnostic[] = [];
+    extractTimestamps(
+      [event('2024-01-15 10:00:00 XQZ a'), event('2024-01-15 10:00:01 QZX b'), event('2024-01-15 10:00:02 XQZ c')],
+      [dir('TIME_FORMAT', '%Y-%m-%d %H:%M:%S %Z')],
+      runCtx(FIXED_NOW, diags),
+    );
+    expect(diags.filter((d) => d.code === 'timezone-unresolved')).toHaveLength(2);
+  });
 });
 
 describe('propslab#163 — an event with no timestamp inherits the previous one', () => {
