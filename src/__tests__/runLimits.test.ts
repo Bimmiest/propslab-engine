@@ -265,7 +265,7 @@ describe('maxEvents (propslab#479)', () => {
 
 describe('splitSegments maxSegments (propslab#479)', () => {
   it('stops at the requested count and leaves the rest of the input unsplit', () => {
-    const texts = (max?: number) => splitSegments('a\nb\nc', '(\\n)', [], undefined, max).map((s) => s.text);
+    const texts = (max?: number) => splitSegments('a\nb\nc', '(\\n)', [], { maxSegments: max }).map((s) => s.text);
     expect(texts(2)).toEqual(['a', 'b']);
     expect(texts(1)).toEqual(['a']);
     expect(texts(3)).toEqual(['a', 'b', 'c']);

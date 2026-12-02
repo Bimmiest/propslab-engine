@@ -46,9 +46,6 @@
     "src/pipeline.ts": {
       "max-params": 2
     },
-    "src/processors/lineBreaker.ts": {
-      "max-params": 2
-    },
     "src/processors/rawMutationAttribution.ts": {
       "max-params": 1
     },
