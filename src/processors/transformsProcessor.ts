@@ -133,10 +133,8 @@ function noteNoOp(run: TransformsRun, state: EventState, site: TransformSite, re
  */
 function runEvalStanza(run: TransformsRun, state: EventState, site: StanzaSite, skipped: string[]): boolean {
   if (run.phase !== 'index-time') return false;
-  const ingestEvalDirs = site.stanza.directives.filter((d) => d.key === 'INGEST_EVAL');
-  if (ingestEvalDirs.length > 0) {
-    state.event = applyIngestEval([state.event], ingestEvalDirs, run.ctx)[0] ?? state.event;
-  }
+  // applyIngestEval reads the stanza's effective INGEST_EVAL, and returns the event as it is when there is none.
+  state.event = applyIngestEval([state.event], site.stanza.directives, run.ctx)[0] ?? state.event;
   const stop = evaluateStopCondition(state.event, site.stanza.directives, run.ctx);
   if (!stop) return false;
   const { listLabel } = site;
