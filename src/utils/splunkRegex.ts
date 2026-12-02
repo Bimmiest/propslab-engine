@@ -28,7 +28,7 @@ import {
   type Match,
   type ModuleBytes,
 } from 'pcre2-wasm-utf16';
-import { detached } from './redosHeuristic';
+import { BoundedLru, detached } from './boundedLru';
 
 export type RegexMatch = Match;
 export type RegexEngineModule = CompiledModule;
@@ -152,12 +152,15 @@ function checkDeadline(): void {
  * replaced instance's memory, which went with it.
  */
 class RegexCache {
-  readonly #entries = new Map<string, Pcre2Regex>();
-  readonly #limit: number;
+  readonly #entries: BoundedLru<Pcre2Regex>;
   compiles = 0;
 
   constructor(limit: number) {
-    this.#limit = limit;
+    this.#entries = new BoundedLru(limit, {
+      onEvict: (regex) => {
+        regex.free();
+      },
+    });
   }
 
   get size(): number {
@@ -170,24 +173,12 @@ class RegexCache {
 
   compiled(key: string, source: string, flags: string, limits: RegexLimits): Pcre2Regex {
     const hit = this.#entries.get(key);
-    if (hit && !hit.freed) {
-      // Re-inserted so the Map's order is least-recently-used first.
-      this.#entries.delete(key);
-      this.#entries.set(key, hit);
-      return hit;
-    }
-    // A pattern cut from a conf is a view into the whole conf text, and an entry
-    // kept on it keeps that text alive: one old conf version per entry.
+    if (hit && !hit.freed) return hit;
+    // A pattern cut from a conf is a view into the whole conf text, and the
+    // code compiled from it would keep that text alive.
     const regex = new Pcre2Regex(detached(source), flags, limits);
     this.compiles++;
-    if (this.#entries.size >= this.#limit) {
-      const oldest = this.#entries.keys().next();
-      if (!oldest.done) {
-        this.#entries.get(oldest.value)?.free();
-        this.#entries.delete(oldest.value);
-      }
-    }
-    this.#entries.set(detached(key), regex);
+    this.#entries.set(key, regex);
     return regex;
   }
 }

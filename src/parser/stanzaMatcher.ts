@@ -1,7 +1,7 @@
 import type { ConfStanza, EventMetadata } from '../types';
 import { DEFAULT_DEPTH_LIMIT, DEFAULT_MATCH_LIMIT, safeRegex, validateRegex } from '../utils/splunkRegex';
 import { classEnd } from '../utils/regexSyntax';
-import { detached } from '../utils/redosHeuristic';
+import { BoundedLru, detached } from '../utils/boundedLru';
 import { effectiveDirective, parseSplunkBool } from '../utils/directiveValues';
 import { asciiCompare } from '../utils/asciiCompare';
 
@@ -251,12 +251,12 @@ const STANZA_PATTERN_LIMITS = { matchLimit: DEFAULT_MATCH_LIMIT, depthLimit: DEF
 
 /**
  * Compiled patterns, keyed on kind and pattern: stanza resolution runs for each
- * distinct event metadata, over every stanza. Bounded, so the patterns of confs
- * typed in the editor or sent by an MCP client do not accumulate; an evicted
- * pattern is compiled again, to the same answer.
+ * distinct event metadata, over every stanza. Bounded, oldest first, so the
+ * patterns of confs typed in the editor or sent by an MCP client do not
+ * accumulate; an evicted pattern is compiled again, to the same answer.
  */
 const STANZA_PATTERN_CACHE_LIMIT = 256;
-const stanzaPatterns = new Map<string, StanzaPattern>();
+const stanzaPatterns = new BoundedLru<StanzaPattern>(STANZA_PATTERN_CACHE_LIMIT, { insertionOrder: true });
 
 /** How many compiled stanza patterns the cache holds; for the cache-bound test. */
 export function cachedStanzaPatternCount(): number {
@@ -264,18 +264,9 @@ export function cachedStanzaPatternCount(): number {
 }
 
 function stanzaPattern(kind: 'source' | 'host', pattern: string): StanzaPattern {
-  const hit = stanzaPatterns.get(`${kind}\u0000${pattern}`);
-  if (hit) return hit;
-  // A copy of its own, because the pattern is cut out of the conf text and,
-  // kept as a key, a view of it would keep the whole text alive.
-  const own = detached(pattern);
-  const compiled = compileStanzaPattern(kind, own);
-  if (stanzaPatterns.size >= STANZA_PATTERN_CACHE_LIMIT) {
-    const oldest = stanzaPatterns.keys().next();
-    if (!oldest.done) stanzaPatterns.delete(oldest.value);
-  }
-  stanzaPatterns.set(`${kind}\u0000${own}`, compiled);
-  return compiled;
+  // A copy of its own, because the pattern is cut out of the conf text, and the
+  // compiled pattern keeps it.
+  return stanzaPatterns.getOrCompute(`${kind}\u0000${pattern}`, () => compileStanzaPattern(kind, detached(pattern)));
 }
 
 /**
