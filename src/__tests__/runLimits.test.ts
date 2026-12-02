@@ -64,8 +64,7 @@ describe('maxRunMs (propslab#560)', () => {
     stage: RunStage,
     raw: string,
     props: string,
-    transforms = '',
-    options: Partial<PipelineOptions> = {},
+    { transforms = '', ...options }: Partial<PipelineOptions> & { transforms?: string } = {},
   ) {
     let clock = 0;
     const spy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
@@ -117,7 +116,7 @@ describe('maxRunMs (propslab#560)', () => {
     ['TRANSFORMS', `${UNMERGED}RULESET-r = stop\n`, '[stop]\nSTOP_PROCESSING_IF = match(_raw, "o")\n'],
     ['SEDCMD attribution', `${UNMERGED}SEDCMD-mask = s/one/xxx/\nEXTRACT-word = (?<word>\\w+)\n`, ''],
   ])("stops at %s, through the stage's own error handling", (stage, props, transforms) => {
-    const { diagnostics } = runOutOfTimeAt(stage, 'one', props, transforms);
+    const { diagnostics } = runOutOfTimeAt(stage, 'one', props, { transforms });
     expect(stops(diagnostics).map((d) => d.message)).toEqual([expect.stringContaining(`"${stage}"`)]);
     expect(diagnostics.filter((d) => d.level === 'error')).toHaveLength(1);
   });
@@ -127,7 +126,6 @@ describe('maxRunMs (propslab#560)', () => {
       'search time per event',
       'one\ntwo\nthree',
       `${UNMERGED}EXTRACT-word = (?<word>\\w+)\n`,
-      '',
       { perEventPipeline: true },
     );
     expect(stops(diagnostics).map((d) => d.message)).toEqual([expect.stringContaining('"EXTRACT"')]);
@@ -135,7 +133,7 @@ describe('maxRunMs (propslab#560)', () => {
 
   it('does not bound a run by default', () => {
     expect(DEFAULT_LIMITS.maxRunMs).toBe(Infinity);
-    const { result, diagnostics } = runOutOfTimeAt('EXTRACT', 'one', `${UNMERGED}EXTRACT-word = (?<word>\\w+)\n`, '', {
+    const { result, diagnostics } = runOutOfTimeAt('EXTRACT', 'one', `${UNMERGED}EXTRACT-word = (?<word>\\w+)\n`, {
       limits: {},
     });
     expect(result.events[0]?.fields['word']).toBe('one');

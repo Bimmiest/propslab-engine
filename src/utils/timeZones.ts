@@ -110,7 +110,14 @@ function ianaOffsetAt(formatter: Intl.DateTimeFormat, atMs: number): number {
   // Some ICU versions render midnight as hour 24 under hour12: false.
   const hour = num('hour') === 24 ? 0 : num('hour');
 
-  const asUtc = utcMs(year, num('month') - 1, num('day'), hour, num('minute'), num('second'));
+  const asUtc = utcMs({
+    year,
+    month: num('month') - 1,
+    day: num('day'),
+    hour,
+    minute: num('minute'),
+    second: num('second'),
+  });
   return (asUtc - wholeSecond) / 60_000;
 }
 

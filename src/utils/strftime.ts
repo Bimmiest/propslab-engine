@@ -6,7 +6,7 @@
  * the time zones are in timeZones.ts, and strftimeFormat.ts renders a Date.
  */
 import { BoundedLru } from './boundedLru';
-import { utcMs } from './epochTime';
+import { utcMs, type WallClock } from './epochTime';
 import { escapeRegex } from './splunkRegex';
 import {
   MONTH_NAMES_ABBR,
@@ -371,14 +371,7 @@ function resolveHour(bag: CaptureBag): number {
  * over (e.g. %m=13 → the next January, %d=32 → the next month, %H=25 → the
  * next day). Splunk treats an out-of-range field as a parse failure.
  */
-function componentsInRange(
-  year: number,
-  month: number,
-  day: number,
-  hour: number,
-  minute: number,
-  second: number,
-): boolean {
+function componentsInRange({ year, month, day, hour, minute, second }: Required<WallClock>): boolean {
   return !(
     month < 0 ||
     month > 11 ||
@@ -498,10 +491,11 @@ function assembleTimestamp(
   const hour = resolveHour(bag);
   const minute = bag.minute ? parseInt(bag.minute, 10) : 0;
   const second = bag.second ? parseInt(bag.second, 10) : 0;
-  if (!componentsInRange(year, month, day, hour, minute, second)) {
+  const wall = { year, month, day, hour, minute, second, ms: subMilliseconds };
+  if (!componentsInRange(wall)) {
     return null;
   }
 
-  const wallAsUtcMs = utcMs(year, month, day, hour, minute, second, subMilliseconds);
+  const wallAsUtcMs = utcMs(wall);
   return resolveZone(bag, wallAsUtcMs, hasDate, options);
 }

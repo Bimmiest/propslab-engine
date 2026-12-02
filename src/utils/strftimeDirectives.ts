@@ -242,7 +242,7 @@ export function directiveAt(format: string, i: number): { spec: string; meta: Di
  */
 function dayOfYear(date: Date): number {
   const year = date.getFullYear();
-  const days = utcMs(year, date.getMonth(), date.getDate(), 0, 0, 0) - utcMs(year, 0, 1, 0, 0, 0);
+  const days = utcMs({ year, month: date.getMonth(), day: date.getDate() }) - utcMs({ year, month: 0, day: 1 });
   return days / 86_400_000 + 1;
 }
 

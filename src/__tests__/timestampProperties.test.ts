@@ -158,7 +158,7 @@ const stamp = fc
     const textFormat = layoutFormat.replaceAll(' ', ' '.repeat(g.spaceRun) + g.extraSpace);
     const digits = String(new Date(g.at).getUTCMilliseconds()).padStart(3, '0') + String(g.subMs).padStart(6, '0');
     const kept = digits.slice(0, w);
-    const text = render(textFormat, g.at, offsetOf(g.zone ?? { spelling: 'Z' }), g.zone, kept, g.longNames);
+    const text = render(textFormat, g.at, g.zone, { fraction: kept, longNames: g.longNames });
     const expected = g.at - new Date(g.at).getUTCMilliseconds() + Number(kept.padEnd(3, '0').slice(0, 3));
     return { format, text, expected };
   });
@@ -189,15 +189,14 @@ function spellZone(z: Zone): string {
   return `${sign}${pad(Math.floor(abs / 60))}${z.spelling === 'colon' ? ':' : ''}${pad(abs % 60)}`;
 }
 
-/** `at`'s wall clock `offset` minutes east of UTC, written with `format`. */
+/** `at`'s wall clock in zone `z` (UTC when absent), written with `format`. */
 function render(
   format: string,
   at: number,
-  offset: number,
   z: Zone | undefined,
-  fraction: string,
-  longNames: boolean,
+  { fraction = '', longNames = false }: { fraction?: string; longNames?: boolean } = {},
 ): string {
+  const offset = z === undefined ? 0 : offsetOf(z);
   const wall = new Date(at + offset * MIN);
   const year = wall.getUTCFullYear();
   const h = wall.getUTCHours();
@@ -291,7 +290,7 @@ describe('recognizeTimestamp — reads an ISO stamp of any fraction width and zo
       const format = `%Y-%m-%d${g.t}%H:%M:%S${w === 0 ? '' : `.%${w}N`}${g.zone === undefined ? '' : `${g.spaceBeforeZone ? ' ' : ''}%z`}`;
       const digits = pad(new Date(g.at).getUTCMilliseconds(), 3) + pad(g.subMs, 6);
       const kept = digits.slice(0, w);
-      const text = render(format, g.at, offsetOf(g.zone ?? { spelling: 'Z' }), g.zone, kept, false);
+      const text = render(format, g.at, g.zone, { fraction: kept });
       const expected = g.at - new Date(g.at).getUTCMilliseconds() + Number(kept.padEnd(3, '0').slice(0, 3));
       return { line: `${g.before}${text}${g.after}`, text, start: g.before.length, expected };
     });
@@ -360,7 +359,7 @@ describe('parseTimestamp — a yearless stamp is the most recent one it can be',
       fc.property(yearless, ({ now, at, zone: z, format, host }) => {
         const offset = z === undefined ? 0 : offsetOf(z);
         const fmt = z === undefined ? format : `${format} %z`;
-        const text = render(fmt, at, offset, z, '', false);
+        const text = render(fmt, at, z);
         const parsed = inHostZone(host, () =>
           parseTimestamp(text, fmt, undefined, undefined, undefined, new Date(now)),
         );
