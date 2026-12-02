@@ -50,12 +50,17 @@ function identifiesNoTimestamps(directives: ConfDirective[]): boolean {
  * TIME_PREFIX, TIME_FORMAT and MAX_TIMESTAMP_LOOKAHEAD. A date past the
  * lookahead (a stack frame quoting a log line) does not split the event, and a
  * TIME_PREFIX that will not compile finds no date, as it finds no `_time`.
+ * The finder reads the run's clock, as the extractor does (propslab#416).
  */
-function dateLineTest(directives: ConfDirective[]): (line: string) => boolean {
+function dateLineTest(directives: ConfDirective[], now: Date): (line: string) => boolean {
   // Under DATETIME_CONFIG = CURRENT or NONE no line has a date, so lines merge
   // up to MAX_EVENTS (propslab#610).
   if (identifiesNoTimestamps(directives)) return () => false;
-  const finder = createTimestampFinder(readTimestampLocation(directives));
+  // Whether a line has a date does not depend on the clock: a valid date with
+  // no year parses in one of the eight years before any clock. So no test can
+  // see the run's clock here, and the mutant that drops it is equivalent.
+  // Stryker disable next-line ObjectLiteral: equivalent, see above.
+  const finder = createTimestampFinder(readTimestampLocation(directives), { now });
   return (line) => finder.find(line).found;
 }
 
@@ -342,7 +347,8 @@ function compileBreakPattern(
   return compiled;
 }
 
-function readMergeRules(directives: ConfDirective[], diagnostics?: DiagnosticSink): MergeRules {
+function readMergeRules(directives: ConfDirective[], ctx: RunContext): MergeRules {
+  const { diagnostics } = ctx;
   // Not anchored: a line that matches anywhere starts a new event, and the
   // event starts at the beginning of that line, not at the match. The merge
   // rules below follow observed Splunk behaviour where it departs from the
@@ -351,7 +357,7 @@ function readMergeRules(directives: ConfDirective[], diagnostics?: DiagnosticSin
   // Splunk default: BREAK_ONLY_BEFORE_DATE=true when SHOULD_LINEMERGE=true.
   // Only disabled when explicitly set to a false spelling.
   const breakOnlyBeforeDate = parseSplunkBool(getDirective(directives, 'BREAK_ONLY_BEFORE_DATE'), true);
-  const lineStartsWithDate = dateLineTest(directives);
+  const lineStartsWithDate = dateLineTest(directives, new Date(ctx.now));
   const mustBreakAfter = compileBreakPattern('MUST_BREAK_AFTER', directives, diagnostics);
 
   // The negative half of the merging rules. MUST_NOT_BREAK_BEFORE is
@@ -599,7 +605,7 @@ export function breakLines(
   const { maxBytes } = truncateLimit(directives);
   const seen = (text: string) => (maxBytes > 0 ? truncateLine(text, maxBytes).text : text);
   const { merged, maxEventsTriggered } = shouldLineMerge
-    ? mergeSegments(firstSegment, restSegments, readMergeRules(directives, diagnostics), seen)
+    ? mergeSegments(firstSegment, restSegments, readMergeRules(directives, ctx), seen)
     : { merged: segments.map(startEvent), maxEventsTriggered: false };
 
   const newlines = buildNewlineIndex(rawData);
