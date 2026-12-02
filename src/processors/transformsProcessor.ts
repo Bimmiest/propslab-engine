@@ -169,6 +169,7 @@ function warnMatched(run: TransformsRun, site: StanzaSite, result: TransformResu
         'Simplify the REGEX, or raise MATCH_LIMIT / DEPTH_LIMIT.',
       file: 'transforms.conf',
       ...positionOfKeyOrStanza(site.stanza, 'REGEX'),
+      stanza: stanzaName,
     });
   }
   if (run.phase === 'index-time') warnIndexTimeNoWriteMeta(run, site, result);
@@ -262,6 +263,8 @@ function applyMatch(run: TransformsRun, state: EventState, site: StanzaSite, res
         message: epochOutOfRangeMessage(`DEST_KEY = _time in transform "${stanzaName}"`, value),
         file: 'transforms.conf',
         ...positionOfKeyOrStanza(transformStanza, 'DEST_KEY'),
+        stanza: stanzaName,
+        value,
       });
     },
   });
@@ -317,12 +320,15 @@ function runRegexStanza(run: TransformsRun, state: EventState, site: StanzaSite)
   const { stanzaName, stanza: transformStanza } = site;
   const result = applyRegexTransform(state.event, transformStanza, {
     onInvalidRegex: (pattern) => {
+      const reason = validateRegex(pattern) ?? 'invalid regex';
       diagnostics.report(warnKey(run, 'invalidRegex', stanzaName), {
         code: 'regex-invalid',
         level: 'warning',
-        message: `Transform "${stanzaName}" was skipped: its REGEX (${pattern}) does not compile (${validateRegex(pattern) ?? 'invalid regex'}).`,
+        message: `Transform "${stanzaName}" was skipped: its REGEX (${pattern}) does not compile (${reason}).`,
         file: 'transforms.conf',
         ...positionOfKeyOrStanza(transformStanza, 'REGEX'),
+        stanza: stanzaName,
+        reason,
       });
     },
     phase,
@@ -447,6 +453,7 @@ function warnIndexTimeNoWriteMeta(run: TransformsRun, site: StanzaSite, result: 
       'extraction, reference it with REPORT-<class> instead of TRANSFORMS-<class>.',
     file: 'transforms.conf',
     ...atStanza(transformStanza),
+    stanza: stanzaName,
   });
 }
 
@@ -465,7 +472,6 @@ function warnIndexTimeSearchOnlyAttrs(run: TransformsRun, site: StanzaSite): voi
   const present = SEARCH_TIME_ONLY_ATTRS.filter((attr) => transformStanza.directives.some((d) => d.key === attr));
   if (present.length === 0) return;
 
-  const hasDelims = present.includes('DELIMS');
   run.diagnostics.report(warnKey(run, 'searchOnlyAttrs', stanzaName), {
     code: 'setting-inert-in-phase',
     level: 'warning',
@@ -474,10 +480,14 @@ function warnIndexTimeSearchOnlyAttrs(run: TransformsRun, site: StanzaSite): voi
       `${present.length === 1 ? 'That attribute is' : 'Those attributes are'} valid only for search-time field ` +
       'extractions, so Splunk ignores ' +
       `${present.length === 1 ? 'it' : 'them'} here. ` +
-      (hasDelims ? 'DELIMS is the alternative to REGEX, so this stanza extracts nothing at all. ' : '') +
+      (present.includes('DELIMS')
+        ? 'DELIMS is the alternative to REGEX, so this stanza extracts nothing at all. '
+        : '') +
       'Reference the stanza with REPORT-<class> instead.',
     file: 'transforms.conf',
     ...positionOfKeyOrStanza(transformStanza, present[0] ?? 'DELIMS'),
+    stanza: stanzaName,
+    attributes: present,
   });
 }
 
@@ -500,6 +510,8 @@ function warnSearchTimeDestKey(run: TransformsRun, site: StanzaSite): void {
       'Reference the stanza from TRANSFORMS- instead if the routing is intended.',
     file: 'transforms.conf',
     ...atDirective(destKeyDir),
+    stanza: stanzaName,
+    value: destKey,
   });
 }
 
@@ -529,6 +541,7 @@ function warnSearchTimeNoFormat(run: TransformsRun, site: StanzaSite, result: Tr
       'field::$1, or name the groups: (?<field>…).',
     file: 'transforms.conf',
     ...positionOfKeyOrStanza(transformStanza, 'REGEX'),
+    stanza: stanzaName,
   });
 }
 
@@ -555,6 +568,7 @@ function warnUnsimulatedDestKey(run: TransformsRun, site: StanzaSite, destKey: s
     message: `DEST_KEY = ${destKey} in transform "${stanzaName}" is a valid Splunk routing key but is not simulated here — the event is shown unchanged.`,
     file: 'transforms.conf',
     line,
+    stanza: stanzaName,
   });
 }
 
@@ -575,6 +589,7 @@ function warnMetaReplaced(run: TransformsRun, site: StanzaSite, dropped: string[
       'DEST_KEY = _meta, which appends.',
     file: 'transforms.conf',
     ...positionOfKeyOrStanza(site.stanza, 'FORMAT'),
+    stanza: stanzaName,
   });
 }
 
@@ -599,5 +614,7 @@ function warnRawLoss(run: TransformsRun, site: StanzaSite, raw: { before: string
       '(e.g. REGEX = (.*?)(secret)(.*), FORMAT = $1XXXX$3) or use SEDCMD to substitute in place.',
     file: 'transforms.conf',
     ...positionOfKeyOrStanza(site.stanza, 'DEST_KEY'),
+    stanza: stanzaName,
+    count: dropped,
   });
 }

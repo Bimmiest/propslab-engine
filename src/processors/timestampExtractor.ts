@@ -287,6 +287,7 @@ function warnBrokenPrefix(
     file: 'props.conf',
     ...atDirective(timePrefixDir),
     directiveKey: 'TIME_PREFIX',
+    reason: why,
   });
 }
 

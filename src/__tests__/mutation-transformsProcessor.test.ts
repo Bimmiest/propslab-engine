@@ -52,7 +52,10 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
       },
       runCtx(FIXED_NOW, d),
     );
-    expect(d.map((x) => x.message.match(/^Transform "(\w+)" was skipped/)?.[1])).toEqual(['bad1', 'bad2']);
+    expect(d).toMatchObject([
+      { code: 'regex-invalid', stanza: 'bad1' },
+      { code: 'regex-invalid', stanza: 'bad2' },
+    ]);
   });
 
   it('an index-time extraction that stores nothing', () => {
@@ -67,7 +70,7 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
       runCtx(FIXED_NOW, d),
     );
     const hits = d.filter((x) => x.code === 'transform-no-write-meta');
-    expect(hits.map((x) => x.message.match(/"(\w+)"/)?.[1])).toEqual(['t1', 't2']);
+    expect(hits.map((x) => x.stanza)).toEqual(['t1', 't2']);
   });
 
   it('search-time-only attributes on an index-time stanza', () => {
@@ -83,12 +86,8 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     );
     const hits = d.filter((x) => x.code === 'setting-inert-in-phase');
     expect(hits).toHaveLength(1);
-    expect(hits[0]!.message).toContain('sets MV_ADD,');
-    expect(hits[0]!.message).toContain('That attribute is valid only');
-    expect(hits[0]!.message).toContain('ignores it here');
-    expect(hits[0]!.message).not.toContain('DELIMS is the alternative');
     // Located at the attribute, not the stanza header.
-    expect(hits[0]!.line).toBe(12);
+    expect(hits[0]).toMatchObject({ stanza: 't', attributes: ['MV_ADD'], line: 12 });
   });
 
   it('search-time-only attributes, in the plural', () => {
@@ -103,10 +102,7 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
       runCtx(FIXED_NOW, d),
     );
     const hit = d.find((x) => x.code === 'setting-inert-in-phase')!;
-    expect(hit.message).toContain('sets DELIMS, FIELDS,');
-    expect(hit.message).toContain('Those attributes are valid only');
-    expect(hit.message).toContain('ignores them here');
-    expect(hit.message).toContain('DELIMS is the alternative to REGEX');
+    expect(hit).toMatchObject({ stanza: 't', attributes: ['DELIMS', 'FIELDS'] });
   });
 
   it('a DEST_KEY reached through REPORT-', () => {
@@ -122,7 +118,7 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
     );
     const hits = d.filter((x) => x.code === 'setting-inert-in-phase');
     expect(hits).toHaveLength(1);
-    expect(hits[0]!.message).toMatch(/sets DEST_KEY = _meta, but/);
+    expect(hits[0]).toMatchObject({ stanza: 't', value: '_meta' });
   });
 
   it('a REPORT- that matched but has no FORMAT and no named groups', () => {
@@ -137,7 +133,7 @@ describe('transform diagnostics fire once per stanza, and per stanza', () => {
       runCtx(FIXED_NOW, d),
     );
     const hits = d.filter((x) => x.code === 'report-no-format');
-    expect(hits.map((x) => x.message.match(/"(\w+)"/)?.[1])).toEqual(['t1', 't2']);
+    expect(hits.map((x) => x.stanza)).toEqual(['t1', 't2']);
   });
 
   it('a valid but unsimulated DEST_KEY, located at its line', () => {
@@ -192,8 +188,7 @@ describe('the DEST_KEY = _raw data-loss warning', () => {
   it('fires above 30% loss, once, with the counts', () => {
     const hits = lossWarnings('abcdefghij', '(abcdef)', '$1', 2);
     expect(hits).toHaveLength(1);
-    expect(hits[0]!.message).toContain('dropped 4 of 10 characters');
-    expect(hits[0]!.line).toBe(12);
+    expect(hits[0]).toMatchObject({ stanza: 'm', count: 4, line: 12 });
   });
 
   it('does not fire at exactly 30%', () => {
