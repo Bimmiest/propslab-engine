@@ -14,12 +14,12 @@
 import type { ConfDirective } from '../types';
 import { safeRegex } from '../utils/splunkRegex';
 import {
-  KNOWN_ZONE_ABBREVIATIONS,
   parseTimestampDetailed,
   strftimeToRegex,
   type ParsedTimestamp,
   type ParseTimestampOptions,
 } from '../utils/strftime';
+import { KNOWN_ZONE_ABBREVIATIONS } from '../utils/timeZones';
 import { effectiveDirective } from '../utils/directiveValues';
 
 // ---------------------------------------------------------------------------

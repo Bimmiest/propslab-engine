@@ -76,7 +76,9 @@ this note already.
    `src/registry/`. A new entry goes in `propsDirectives.ts` or
    `transformsDirectives.ts`. The `*SpecDirectives.ts` files hold the sweep of
    the spec. `directiveRegistry.ts` assembles them. Then each consumer's
-   completion, hover, lint and dictionary get the new entry.
+   completion, hover, lint and dictionary get the new entry. If the sweep
+   file has the attribute already, move the entry. Do not add a second entry:
+   `directiveRegistry.test.ts` fails on an attribute that is in two files.
 2. If it needs a processor, make or change one in `src/processors/`. Connect
    it to `src/pipeline.ts` at the correct position, in `safeProcessor()`.
    - The processor reads the clock, the limits and the diagnostics of the run
@@ -89,9 +91,12 @@ this note already.
 
 ## Add an eval function
 
-Add a `case` to the `evalBuiltin` switch in `src/processors/eval/builtins.ts`.
-A function that evaluates only some of its arguments (for example `if` or
-`coalesce`) goes in `evalCall` in `eval/evaluator.ts`.
+Add an entry to the table of its family in `src/processors/eval/`:
+`stringBuiltins.ts`, `typeBuiltins.ts`, `mathBuiltins.ts`,
+`multivalueBuiltins.ts` or `matchBuiltins.ts`. The time functions are in
+`builtins.ts`, which assembles the tables. A function that evaluates only
+some of its arguments (for example `if` or `coalesce`) goes in `evalCall` in
+`eval/evaluator.ts`.
 
 ## Add or update a CIM model
 

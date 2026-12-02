@@ -82,6 +82,9 @@
     "src/utils/__tests__/fieldRef.test.ts": {
       "no-restricted-syntax": 1
     },
+    "src/utils/epochTime.ts": {
+      "max-params": 1
+    },
     "src/utils/flattenJson.ts": {
       "max-params": 3
     },
@@ -89,7 +92,7 @@
       "no-restricted-syntax": 1
     },
     "src/utils/strftime.ts": {
-      "max-params": 3
+      "max-params": 2
     }
   }
 }

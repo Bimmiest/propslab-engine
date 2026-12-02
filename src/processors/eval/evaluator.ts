@@ -19,7 +19,8 @@ import {
   toTri,
 } from './values';
 import { type Node, parseExpression } from './parser';
-import { type EvalCtx, evalBuiltin, resultType } from './builtins';
+import type { EvalCtx } from './builtinShared';
+import { evalBuiltin, resultType } from './builtins';
 
 function getField(event: SplunkEvent, name: string): EvalValue {
   if (name === '_raw') return event._raw;

@@ -53,7 +53,7 @@ export { atDirective } from './parser/provenance';
 export { isStanzaDisabled, matchStanzas, mergeDirectives, resolveStanzasForEvent } from './parser/stanzaMatcher';
 export { getStagesForDirective, PHASE_LABELS, PIPELINE_STAGES, type PipelineStage } from './pipelineStages';
 export { runPipeline } from './pipeline';
-export { regexFailureMessage } from './processors/eval/builtins';
+export { regexFailureMessage } from './processors/eval/builtinShared';
 export { type Node, parseExpression } from './processors/eval/parser';
 export { parseExtractValue } from './processors/fieldExtractor';
 export { applySedCommands, parseSedExpression, sedPattern } from './processors/sedCmd';
@@ -105,11 +105,5 @@ export {
   SplunkRegex,
   validateRegex,
 } from './utils/splunkRegex';
-export {
-  formatSpecifiers,
-  formatStrftime,
-  parseTimestamp,
-  strftimeToRegex,
-  supportedSpecifiers,
-  unsupportedSpecifiers,
-} from './utils/strftime';
+export { parseTimestamp, strftimeToRegex } from './utils/strftime';
+export { formatSpecifiers, formatStrftime, supportedSpecifiers, unsupportedSpecifiers } from './utils/strftimeFormat';
