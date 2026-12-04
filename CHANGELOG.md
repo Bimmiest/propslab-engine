@@ -8,6 +8,8 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-04
+
 ### Added
 
 - A diagnostic carries its data in fields, so a caller does not read the
