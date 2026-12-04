@@ -53,21 +53,28 @@ describe('KV_MODE — the not-valid-JSON diagnostic', () => {
     const diagnostics: ValidationDiagnostic[] = [];
     applyKvMode([event('{"a":', 3), event('{"b":', 8)], [mode('json')], runCtx(FIXED_NOW, diagnostics));
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toMatchObject({ code: 'json-invalid', level: 'warning', file: 'raw', line: 3 });
-    expect(diagnostics[0]!.message).toMatch(/^KV_MODE = json: 2 events not valid JSON/);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'json-invalid',
+      level: 'warning',
+      file: 'raw',
+      line: 3,
+      directiveKey: 'KV_MODE',
+      value: 'json',
+      count: 2,
+    });
   });
 
-  it('uses the singular for one event', () => {
+  it('counts one event', () => {
     const diagnostics: ValidationDiagnostic[] = [];
     applyKvMode([event('{"a":')], [mode('json')], runCtx(FIXED_NOW, diagnostics));
-    expect(diagnostics[0]!.message).toMatch(/^KV_MODE = json: 1 event not valid JSON/);
+    expect(diagnostics[0]).toMatchObject({ code: 'json-invalid', value: 'json', count: 1 });
   });
 
   it('is raised in auto mode for an event that starts like JSON', () => {
     const diagnostics: ValidationDiagnostic[] = [];
     applyKvMode([event('{"a": oops}')], [], runCtx(FIXED_NOW, diagnostics));
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]!.message).toMatch(/^KV_MODE = auto: 1 event not valid JSON/);
+    expect(diagnostics[0]).toMatchObject({ code: 'json-invalid', value: 'auto', count: 1 });
   });
 
   it('is not raised in auto mode for ordinary text', () => {

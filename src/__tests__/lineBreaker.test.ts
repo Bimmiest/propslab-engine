@@ -359,7 +359,7 @@ describe('propslab#472 — a LINE_BREAKER that does not compile', () => {
     );
     const lb = diags.filter((d) => d.directiveKey === 'LINE_BREAKER');
     expect(lb.map((d) => d.code)).toEqual(['regex-invalid']);
-    expect(lb[0]!.message).toContain('does not compile (missing closing parenthesis');
+    expect(lb[0]!.reason).toContain('missing closing parenthesis');
     // Events are still broken, on newlines.
     expect(events.map((e) => e._raw)).toEqual(['a', 'b']);
   });

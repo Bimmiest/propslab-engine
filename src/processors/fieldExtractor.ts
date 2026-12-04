@@ -35,13 +35,15 @@ export function extractFields(events: SplunkEvent[], directives: ConfDirective[]
     const regex = pattern ? safeRegex(pattern, '', limits) : null;
     // An extraction that does not compile is skipped, so surface it.
     if (pattern && !regex) {
+      const reason = validateRegex(pattern) ?? 'invalid regex';
       diagnostics.push({
         code: 'regex-invalid',
         level: 'warning',
-        message: `EXTRACT-${dir.className ?? ''} was skipped: its pattern does not compile (${validateRegex(pattern) ?? 'invalid regex'}). No fields were extracted.`,
+        message: `EXTRACT-${dir.className ?? ''} was skipped: its pattern does not compile (${reason}). No fields were extracted.`,
         file: 'props.conf',
         ...atDirective(dir),
         directiveKey: dir.key,
+        reason,
       });
     }
     return { directive: dir, regex, sourceField };

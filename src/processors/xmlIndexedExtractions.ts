@@ -143,6 +143,10 @@ export function extractXmlIndexed(
       file: 'raw',
       line: failed.line,
       message: `INDEXED_EXTRACTIONS = ${mode}: extraction failed on ${n} event${n === 1 ? '' : 's'}, which ${n === 1 ? 'keeps' : 'keep'} no XML fields (${failed.error}).`,
+      directiveKey: 'INDEXED_EXTRACTIONS',
+      value: mode,
+      count: n,
+      reason: failed.error,
     });
   }
   return result;

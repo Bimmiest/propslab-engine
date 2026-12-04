@@ -58,6 +58,10 @@ export function extractJsonFields(events: SplunkEvent[], directives: ConfDirecti
       line: first.line,
       message: `INDEXED_EXTRACTIONS = json: ${n} event${n === 1 ? '' : 's'} not valid JSON — JSON fields skipped (${first.error}).`,
       suggestion: 'Check for unquoted values, trailing commas, or placeholders like <ID>.',
+      directiveKey: 'INDEXED_EXTRACTIONS',
+      value: 'json',
+      count: n,
+      reason: first.error,
     });
   }
   return applyTimestampFields(result, directives, ctx);

@@ -53,12 +53,17 @@ fields:
 | `layer`, `line`, `column` | Where the problem is. When `file` is `raw`, `line` is a line of the input. |
 | `directiveKey` | The key of the directive, when the diagnostic is about one directive. |
 | `suggestion` | A replacement to show to the user, when the engine has one. |
+| `reason` | Why it failed, from the part that failed: PCRE2 for `regex-invalid` (not yet from `TIME_PREFIX` or a transform, #11), the parser or the evaluator for `eval-error`, the stage for `processor-failed`, and the parser of the first event for `json-invalid` and `extraction-failed`. |
+| `count` | How many events, for `json-invalid`, `extraction-failed`, and `processor-failed` when some events failed. |
+| `value` | The value that the diagnostic is about: the mode of `KV_MODE` or `INDEXED_EXTRACTIONS` for `json-invalid` and `extraction-failed`, and the epoch for `epoch-out-of-range` from `INGEST_EVAL`. |
+| `field` | The field, for `eval-error` and `field-name-needs-quotes`. |
+| `stage` | The `RunStage` that failed, for `processor-failed`. |
 
-**Act on the code, not on the message** (#4). The codes are part of the
-public API. To rename or remove a code is a breaking change. One code can
-come from more than one stage, and at more than one level. For example,
-`regex-invalid` is an error for `TIME_PREFIX` and a warning for `EXTRACT`.
-`directiveKey` names the directive.
+**Act on the code and the data fields, not on the message** (#4, #11).
+The codes are part of the public API. To rename or remove a code is a
+breaking change. One code can come from more than one stage, and at more
+than one level. For example, `regex-invalid` is an error for `TIME_PREFIX`
+and a warning for `EXTRACT`. `directiveKey` names the directive.
 
 The conf text:
 

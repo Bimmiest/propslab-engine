@@ -169,13 +169,15 @@ function compileOption(
   if (pattern === '') return null;
   const compiled = safeRegex(pattern);
   if (!compiled && diagnostics) {
+    const reason = validateRegex(pattern) ?? 'invalid regex';
     diagnostics.push({
       code: 'regex-invalid',
       level: 'warning',
-      message: `${dir.key} (${pattern}) does not compile (${validateRegex(pattern) ?? 'invalid regex'}). ${consequence}`,
+      message: `${dir.key} (${pattern}) does not compile (${reason}). ${consequence}`,
       file: 'props.conf',
       ...atDirective(dir),
       directiveKey: dir.key,
+      reason,
     });
   }
   return compiled;

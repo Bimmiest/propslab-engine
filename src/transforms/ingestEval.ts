@@ -1,5 +1,5 @@
-import type { SplunkEvent, ConfDirective } from '../types';
-import { regexFailureMessage, regexLimitMessage } from '../processors/evalProcessor';
+import type { SplunkEvent, ConfDirective, ValidationDiagnostic } from '../types';
+import { regexFailureMessage, regexFailureReason, regexLimitMessage } from '../processors/evalProcessor';
 import { evalNode } from '../processors/eval/evaluator';
 import { type Node, parseExpression } from '../processors/eval/parser';
 import { stripLeadingUnderscoreForField } from '../utils/internalFields';
@@ -128,6 +128,7 @@ function assignTime(
     file: 'transforms.conf',
     ...atDirective(dir),
     directiveKey: dir.key,
+    value: String(epoch),
   });
 }
 
@@ -148,15 +149,13 @@ function reportStub(fn: string, dir: ConfDirective, diagnostics: DiagnosticsColl
 
 /** A regex argument that did not compile or stopped at a limit, once per message per run. */
 function reportRegexWarning(
-  code: 'regex-invalid' | 'regex-limit-reached',
-  message: string,
+  warning: Pick<ValidationDiagnostic, 'message' | 'reason'> & { code: 'regex-invalid' | 'regex-limit-reached' },
   dir: ConfDirective,
   diagnostics: DiagnosticsCollector,
 ): void {
-  diagnostics.report(transformsMessageKey(message), {
-    code,
+  diagnostics.report(transformsMessageKey(warning.message), {
+    ...warning,
     level: 'warning',
-    message,
     file: 'transforms.conf',
     ...atDirective(dir),
     directiveKey: dir.key,
@@ -242,16 +241,21 @@ export function applyIngestEval(
           },
           onRegexError: (fn, pattern) => {
             reportRegexWarning(
-              'regex-invalid',
-              `INGEST_EVAL ${fieldName}: ${regexFailureMessage(fn, pattern)}`,
+              {
+                code: 'regex-invalid',
+                message: `INGEST_EVAL ${fieldName}: ${regexFailureMessage(fn, pattern)}`,
+                reason: regexFailureReason(pattern),
+              },
               ingestEvalDir,
               diagnostics,
             );
           },
           onRegexLimit: (fn, pattern, error) => {
             reportRegexWarning(
-              'regex-limit-reached',
-              `INGEST_EVAL ${fieldName}: ${regexLimitMessage(fn, pattern, error)}`,
+              {
+                code: 'regex-limit-reached',
+                message: `INGEST_EVAL ${fieldName}: ${regexLimitMessage(fn, pattern, error)}`,
+              },
               ingestEvalDir,
               diagnostics,
             );
@@ -301,13 +305,16 @@ export function applyIngestEval(
         }
       } catch (err) {
         if (err instanceof RegexDeadlineError) throw err;
+        const reason = err instanceof Error ? err.message : String(err);
         diagnostics.report(errorKey(ingestEvalDir, fieldName), {
           code: 'eval-error',
           level: 'error',
-          message: `INGEST_EVAL ${fieldName}: ${err instanceof Error ? err.message : String(err)}`,
+          message: `INGEST_EVAL ${fieldName}: ${reason}`,
           file: 'transforms.conf',
           ...atDirective(ingestEvalDir),
           directiveKey: ingestEvalDir.key,
+          field: fieldName,
+          reason,
         });
       }
     }

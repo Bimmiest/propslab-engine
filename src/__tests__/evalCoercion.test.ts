@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest';
 import { applyEvalExpressions } from '../processors/evalProcessor';
 import { evaluateExpression } from '../processors/eval/evaluator';
 import { applyIngestEval } from '../transforms/ingestEval';
+import { BOOLEAN_ASSIGNMENT_ERROR } from '../processors/eval/values';
 import type { SplunkEvent, ConfDirective, ValidationDiagnostic } from '../types';
 import { runCtx, FIXED_NOW } from './runCtx';
 import { makeEvent } from '../test/makeEvent';
@@ -138,8 +139,13 @@ describe('assigning a boolean result (propslab#358)', () => {
     )[0]!;
     expect(out.fields['x']).toBeUndefined();
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toMatchObject({ code: 'eval-error', level: 'error', directiveKey: 'EVAL-x' });
-    expect(diagnostics[0]!.message).toMatch(/Fields cannot be assigned a boolean result/);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'eval-error',
+      level: 'error',
+      directiveKey: 'EVAL-x',
+      field: 'x',
+      reason: BOOLEAN_ASSIGNMENT_ERROR,
+    });
   });
 
   it('leaves an if() over the same test working', () => {
@@ -160,6 +166,6 @@ describe('assigning a boolean result (propslab#358)', () => {
     expect(out.fields['x']).toBeUndefined();
     expect(out.fields['y']).toBe('kept');
     expect(diagnostics.filter((d) => d.code === 'eval-error')).toHaveLength(1);
-    expect(diagnostics[0]!.message).toMatch(/^INGEST_EVAL x: Fields cannot be assigned a boolean result/);
+    expect(diagnostics[0]).toMatchObject({ code: 'eval-error', field: 'x', reason: BOOLEAN_ASSIGNMENT_ERROR });
   });
 });

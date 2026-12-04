@@ -104,15 +104,19 @@ export function applyKvMode(events: SplunkEvent[], directives: ConfDirective[], 
     }
   });
 
+  // Both summaries below point at the input, and name the setting that read it.
+  const setting = { file: 'raw' as const, directiveKey: 'KV_MODE', value: mode };
   const failed = failures[0];
   if (failed !== undefined) {
     const n = failures.length;
     diagnostics.push({
       code: 'extraction-failed',
       level: 'error',
-      file: 'raw',
+      ...setting,
       line: failed.line,
       message: `KV_MODE = ${mode}: extraction failed on ${n} event${n === 1 ? '' : 's'}, which ${n === 1 ? 'keeps' : 'keep'} no automatic fields (${failed.error}).`,
+      count: n,
+      reason: failed.error,
     });
   }
 
@@ -125,10 +129,12 @@ export function applyKvMode(events: SplunkEvent[], directives: ConfDirective[], 
     diagnostics.push({
       code: 'json-invalid',
       level: 'warning',
-      file: 'raw',
+      ...setting,
       line: first.line,
       message: `KV_MODE = ${mode}: ${n} event${n === 1 ? '' : 's'} not valid JSON — JSON fields skipped (${first.error}).`,
       suggestion: 'Check for unquoted values, trailing commas, or placeholders like <ID>.',
+      count: n,
+      reason: first.error,
     });
   }
 

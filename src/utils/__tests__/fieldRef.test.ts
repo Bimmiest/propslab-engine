@@ -34,7 +34,7 @@ describe('fieldRef', () => {
     expect(w.level).toBe('warning');
     expect(w.file).toBe('props.conf');
     expect(w.line).toBe(7);
-    expect(w.message).toBe(`FIELDALIAS-a: "event.field" needs quotes — single-quote it: 'event.field'.`);
+    expect(w.field).toBe('event.field');
     expect(w.suggestion).toBe("Use 'event.field' instead of event.field.");
   });
 });

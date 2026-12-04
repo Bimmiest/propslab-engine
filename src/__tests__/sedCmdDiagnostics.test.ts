@@ -57,7 +57,7 @@ describe('SEDCMD — an uncompilable pattern warns rather than vanishing (propsl
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]!.level).toBe('warning');
     expect(diagnostics[0]!.code).toBe('regex-invalid');
-    expect(diagnostics[0]!.message).toMatch(/does not compile \(missing terminating \]/);
+    expect(diagnostics[0]!.reason).toMatch(/^missing terminating \]/);
     expect(diagnostics[0]!.directiveKey).toBe('SEDCMD-x');
   });
 });

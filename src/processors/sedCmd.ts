@@ -287,14 +287,16 @@ export function parseSedExpression(
     // one most often used for masking PII, so a silent drop is the most costly
     // place to have it: the preview reads as "the pattern didn't match this
     // sample" when the truth is "the pattern never compiled".
-    diagnostics?.push(
-      sedWarning(
+    const reason = validateRegex(patternStr) ?? 'invalid regex';
+    diagnostics?.push({
+      ...sedWarning(
         dir,
         'regex-invalid',
-        `the pattern (${patternStr}) does not compile (${validateRegex(patternStr) ?? 'invalid regex'}). ` +
+        `the pattern (${patternStr}) does not compile (${reason}). ` +
           'The substitution was skipped, so the event is shown unmodified.',
       ),
-    );
+      reason,
+    });
     return null;
   }
 

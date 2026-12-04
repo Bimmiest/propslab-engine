@@ -74,11 +74,14 @@ function safeProcessor(name: RunStage, events: SplunkEvent[], fn: Stage, options
   } catch (err) {
     if (err instanceof RegexDeadlineError) return stopped(name, events, ctx, file);
     if (shape === 'batch' || events.length <= 1) {
+      const reason = errorText(err);
       diagnostics.push({
         code: 'processor-failed',
         level: 'error',
-        message: `Processor "${name}" failed: ${errorText(err)}`,
+        message: `Processor "${name}" failed: ${reason}`,
         file,
+        stage: name,
+        reason,
       });
       return events; // Return unmodified events on failure
     }
@@ -104,6 +107,9 @@ function safeProcessor(name: RunStage, events: SplunkEvent[], fn: Stage, options
       file: 'raw',
       line: first.line,
       message: `Processor "${name}" failed on ${n} event${n === 1 ? '' : 's'}, which ${n === 1 ? 'passes' : 'pass'} through it unchanged (${first.error}).`,
+      stage: name,
+      count: n,
+      reason: first.error,
     });
   }
   return out;

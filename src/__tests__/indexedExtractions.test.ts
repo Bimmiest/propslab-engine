@@ -82,8 +82,15 @@ describe('applyIndexedExtractions — JSON', () => {
     expect(events[0]!.fields['ok']).toBe('1');
     expect(events[1]!.fields).toEqual({});
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toMatchObject({ code: 'json-invalid', level: 'warning', file: 'raw', line: 3 });
-    expect(diagnostics[0]!.message).toMatch(/INDEXED_EXTRACTIONS = json: 2 events not valid JSON/);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'json-invalid',
+      level: 'warning',
+      file: 'raw',
+      line: 3,
+      directiveKey: 'INDEXED_EXTRACTIONS',
+      value: 'json',
+      count: 2,
+    });
   });
 
   it('reports nothing for valid JSON, including a scalar', () => {

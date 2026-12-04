@@ -4,44 +4,14 @@
     "src/__tests__/destKeyRouter.test.ts": {
       "no-restricted-syntax": 1
     },
-    "src/__tests__/evalCoercion.test.ts": {
-      "no-restricted-syntax": 2
-    },
-    "src/__tests__/evalSyntax.test.ts": {
-      "no-restricted-syntax": 1
-    },
-    "src/__tests__/indexedExtractions.test.ts": {
-      "no-restricted-syntax": 1
-    },
-    "src/__tests__/kvMode.test.ts": {
-      "no-restricted-syntax": 1
-    },
-    "src/__tests__/lineBreaker.test.ts": {
-      "no-restricted-syntax": 1
-    },
-    "src/__tests__/mutation-kvMode.test.ts": {
-      "no-restricted-syntax": 3
-    },
     "src/__tests__/mutation-timestampExtractor.test.ts": {
       "no-restricted-syntax": 1
     },
     "src/__tests__/mutation-transformsProcessor.test.ts": {
       "no-restricted-syntax": 10
     },
-    "src/__tests__/safeProcessor.test.ts": {
-      "no-restricted-syntax": 2
-    },
-    "src/__tests__/sedCmdDiagnostics.test.ts": {
-      "no-restricted-syntax": 1
-    },
-    "src/__tests__/xmlDeepNesting.test.ts": {
-      "no-restricted-syntax": 2
-    },
     "src/pipeline.ts": {
       "max-params": 1
-    },
-    "src/utils/__tests__/fieldRef.test.ts": {
-      "no-restricted-syntax": 1
     },
     "src/utils/splunkRegex.ts": {
       "no-restricted-syntax": 1
