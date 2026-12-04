@@ -184,6 +184,11 @@ npm run test:mutation:canary                                 # after an update o
 - **A pull request mutates what it changes.** `scripts/mutation-targets.mjs`
   reads the scope from the `mutate` list. A change to formatting or
   comments only is not mutated (`scripts/drop-format-only.mjs`).
+- **The words of a diagnostic message are not mutated.**
+  `scripts/stryker-ignore-messages.mjs` reports each mutant in the `message`
+  of an object that has a `code` as Ignored, because no test can assert it
+  ([ADR 0008](adr/0008-mutation-testing-ignores-the-words-of-a-diagnostic-message.md)).
+  Text that a helper builds outside the object is still mutated.
 - **Static mutants run each week only.** A static mutant changes a value
   that a module builds when it loads, so each one runs the whole suite.
   There are about 900. A pull request and a local run skip them.

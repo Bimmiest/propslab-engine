@@ -27,6 +27,13 @@ export default {
     '!src/directiveSupport.ts',
   ],
 
+  // A test asserts the code and the data of a diagnostic, never its message
+  // (docs/code-style.md), so a mutant in the words of a message has no test by
+  // rule. The plugin reports these as Ignored. See
+  // docs/adr/0008-mutation-testing-ignores-the-words-of-a-diagnostic-message.md.
+  plugins: ['@stryker-mutator/*', './scripts/stryker-ignore-messages.mjs'],
+  ignorers: ['diagnostic-message'],
+
   // Each mutant runs only the tests that reached it — the difference between
   // an hour and most of a day.
   coverageAnalysis: 'perTest',
