@@ -356,6 +356,10 @@ export interface ValidationDiagnostic {
   field?: string;
   /** The stage that the diagnostic is about. */
   stage?: import('./runStages').RunStage;
+  /** The transforms.conf stanza that the diagnostic is about. */
+  stanza?: string;
+  /** The attributes that the diagnostic is about. */
+  attributes?: string[];
 }
 
 /**

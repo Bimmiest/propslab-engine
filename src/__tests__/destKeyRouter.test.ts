@@ -300,10 +300,12 @@ describe('applyDestKey — _time out of the Date range (propslab#417)', () => {
     for (const ev of out.events) expect(ev._time?.toISOString()).toMatch(/^2026-01-02T/);
     const warnings = diagnostics.filter((d) => d.code === 'epoch-out-of-range');
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ level: 'warning', file: 'transforms.conf', line: 4 });
-    expect(warnings[0]!.message).toBe(
-      'DEST_KEY = _time in transform "t": timestamp 100000000000000 is out of range; ' +
-        'the event keeps its previous _time',
-    );
+    expect(warnings[0]).toMatchObject({
+      level: 'warning',
+      file: 'transforms.conf',
+      line: 4,
+      stanza: 't',
+      value: '100000000000000',
+    });
   });
 });

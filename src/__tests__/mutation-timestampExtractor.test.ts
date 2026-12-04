@@ -7,6 +7,7 @@
 // The bounds and their defaults are props.conf.spec's; doc-derived.
 import { describe, it, expect } from 'vitest';
 import { extractTimestamps } from '../processors/timestampExtractor';
+import { validateRegex } from '../utils/splunkRegex';
 import type { SplunkEvent, ConfDirective, ValidationDiagnostic } from '../types';
 import { runCtx } from './runCtx';
 import { makeEvent } from '../test/makeEvent';
@@ -134,8 +135,13 @@ describe('what the trace says when no timestamp was read', () => {
   it('reports a TIME_PREFIX that will not compile, as an error, and treats it as never matching', () => {
     const d: ValidationDiagnostic[] = [];
     const [e] = run(['2026-08-03 10:00:00'], [dir('TIME_PREFIX', '(unclosed', 4)], d);
-    expect(d[0]).toMatchObject({ code: 'regex-invalid', level: 'error', line: 4, directiveKey: 'TIME_PREFIX' });
-    expect(d[0]!.message).toMatch(/^TIME_PREFIX \(\(unclosed\) could not be compiled: /);
+    expect(d[0]).toMatchObject({
+      code: 'regex-invalid',
+      level: 'error',
+      line: 4,
+      directiveKey: 'TIME_PREFIX',
+      reason: validateRegex('(unclosed'),
+    });
     expect(step(e!).description).toMatch(
       /^TIME_PREFIX could not be compiled, so it never matches, and no previous event/,
     );

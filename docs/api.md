@@ -53,11 +53,13 @@ fields:
 | `layer`, `line`, `column` | Where the problem is. When `file` is `raw`, `line` is a line of the input. |
 | `directiveKey` | The key of the directive, when the diagnostic is about one directive. |
 | `suggestion` | A replacement to show to the user, when the engine has one. |
-| `reason` | Why it failed, from the part that failed: PCRE2 for `regex-invalid` (not yet from `TIME_PREFIX` or a transform, #11), the parser or the evaluator for `eval-error`, the stage for `processor-failed`, and the parser of the first event for `json-invalid` and `extraction-failed`. |
-| `count` | How many events, for `json-invalid`, `extraction-failed`, and `processor-failed` when some events failed. |
-| `value` | The value that the diagnostic is about: the mode of `KV_MODE` or `INDEXED_EXTRACTIONS` for `json-invalid` and `extraction-failed`, and the epoch for `epoch-out-of-range` from `INGEST_EVAL`. |
+| `reason` | Why it failed, from the part that failed: PCRE2 for `regex-invalid`, the parser or the evaluator for `eval-error`, the stage for `processor-failed`, and the parser of the first event for `json-invalid` and `extraction-failed`. |
+| `count` | How many events, for `json-invalid`, `extraction-failed`, and `processor-failed` when some events failed. How many characters went, for `raw-text-dropped`. |
+| `value` | The value that the diagnostic is about: the mode of `KV_MODE` or `INDEXED_EXTRACTIONS` for `json-invalid` and `extraction-failed`, the `DEST_KEY` for `setting-inert-in-phase` from `REPORT-`, and the epoch for `epoch-out-of-range`. |
 | `field` | The field, for `eval-error` and `field-name-needs-quotes`. |
 | `stage` | The `RunStage` that failed, for `processor-failed`. |
+| `stanza` | The `transforms.conf` stanza, for each diagnostic of the transforms stage. |
+| `attributes` | The search-time attributes, for `setting-inert-in-phase` from `TRANSFORMS-`. |
 
 **Act on the code and the data fields, not on the message** (#4, #11).
 The codes are part of the public API. To rename or remove a code is a
