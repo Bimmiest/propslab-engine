@@ -1,14 +1,196 @@
 {
   "$comment": "The lint findings in code that was written before a rule was adopted, by file and by rule, as counted on the day the rule arrived: { \"src/a.ts\": { \"<rule>\": <count> } }. eslint.config.js turns each listed rule off for each listed file, and CI's lint-allowlist-check lints those files with the rules on again and fails when a count differs. Higher is new code, which gets no exception. Lower is a fix, which lowers the count here in the same change. The list only gets shorter (docs/code-style.md).",
   "files": {
+    "eslint.config.js": {
+      "comments/max-lines": 1
+    },
+    "scripts/check-hook.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/check-ignored-issues.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/check-mutation-canary.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/check-mutation-score.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/check-wasm-checksum.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/check.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/checks/coverage-floor.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/checks/known-identifier.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/checks/workflow-yaml.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/generate-cim-models.js": {
+      "comments/max-lines": 1
+    },
+    "scripts/hooks-path.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/lib/ignoredIssues.mjs": {
+      "comments/max-lines": 1
+    },
+    "scripts/mutation-targets.mjs": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/confParserProperties.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/directiveEvidence.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/directiveSupport.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/docDerivedDirectives.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/evalBuiltinFidelity.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/evalNullComparison.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/evalProperties.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/generateCimModels.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/ingestEval.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/regexLimits.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/runLimits.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/stanzaLevelDirectives.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/timestampDirectivesPipeline.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/timestampProperties.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/__tests__/xmlIndexedExtractions.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/cim/cimModelsData.ts": {
+      "comments/max-lines": 1
+    },
+    "src/directiveLint.ts": {
+      "comments/max-lines": 1
+    },
+    "src/directiveRegistry.ts": {
+      "comments/max-lines": 1
+    },
+    "src/directiveSupport.ts": {
+      "comments/max-lines": 2
+    },
+    "src/noOpExplainer.ts": {
+      "comments/max-lines": 2
+    },
+    "src/ocsf/ocsfClassesData.ts": {
+      "comments/max-lines": 1
+    },
+    "src/parser/confParser.ts": {
+      "comments/max-lines": 2
+    },
+    "src/parser/effectiveConfig.ts": {
+      "comments/max-lines": 1
+    },
+    "src/parser/stanzaMatcher.ts": {
+      "comments/max-lines": 2
+    },
     "src/pipeline.ts": {
       "max-params": 1
     },
+    "src/processors/cloneSourcetype.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/kvMode.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/punctAnnotator.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/rawMutationAttribution.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/routeByAge.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/timestampExtractor.ts": {
+      "comments/max-lines": 3
+    },
+    "src/processors/timestampFields.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/timestampRecognizer.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/transformsProcessor.ts": {
+      "comments/max-lines": 1
+    },
+    "src/processors/xmlIndexedExtractions.ts": {
+      "comments/max-lines": 1
+    },
+    "src/scaffold/analyzers/lineFormat.ts": {
+      "comments/max-lines": 1
+    },
+    "src/test/recordDirectiveEvidence.ts": {
+      "comments/max-lines": 1
+    },
+    "src/test/scanWork.ts": {
+      "comments/max-lines": 1
+    },
+    "src/utils/__tests__/ianaDstProperties.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/utils/__tests__/splunkRegexProperties.test.ts": {
+      "comments/max-lines": 1
+    },
+    "src/utils/fieldBag.ts": {
+      "comments/max-lines": 1
+    },
+    "src/utils/flattenJson.ts": {
+      "comments/max-lines": 1
+    },
+    "src/utils/metadataFields.ts": {
+      "comments/max-lines": 1
+    },
+    "src/utils/redosHeuristic.ts": {
+      "comments/max-lines": 1
+    },
     "src/utils/splunkRegex.ts": {
-      "no-restricted-syntax": 1
+      "no-restricted-syntax": 1,
+      "comments/max-lines": 1
     },
     "src/utils/strftime.ts": {
-      "max-params": 1
+      "max-params": 1,
+      "comments/max-lines": 1
+    },
+    "src/utils/wildcardMatch.ts": {
+      "comments/max-lines": 1
+    },
+    "src/utils/xmlReader.ts": {
+      "comments/max-lines": 1
+    },
+    "stryker.config.mjs": {
+      "comments/max-lines": 2
     }
   }
 }
