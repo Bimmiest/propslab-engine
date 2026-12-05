@@ -100,10 +100,17 @@ comments (2021).
     `shortcut: <the limit>, <when to change it>.`
 11. **When your change makes a comment false, change the comment in the same
     commit.**
+12. **A comment block has a maximum of 10 lines of text.** Put a longer
+    reason in `docs/` or in an ADR, and end the block with a pointer to it:
+    `See docs/adr/NNNN-title.md.` A blank line, and a line with only `//`,
+    `/**`, `*` or `*/`, is not a line of text. A link in the middle of the
+    block is not a pointer
+    ([repo-template ADR 0009](https://github.com/Bimmiest/repo-template/blob/main/docs/adr/0009-a-comment-block-has-ten-lines-or-ends-with-a-pointer.md)).
 
-`npm run lint` finds the rules 8 and 9: code in a `//` comment, and a TODO,
-FIXME or XXX that has no issue (`scripts/eslint-comments.mjs`). A reviewer
-finds the other rules.
+`npm run lint` finds the rules 8, 9 and 12: code in a `//` comment, a TODO,
+FIXME or XXX that has no issue, and a comment block that has more than 10
+lines of text (`scripts/eslint-comments.mjs`). A reviewer finds the other
+rules.
 
 ## In this repository
 
