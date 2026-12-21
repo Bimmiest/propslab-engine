@@ -5,6 +5,7 @@ import { cleanFieldKey } from '../transforms/keyCleaning';
 import { effectiveBool, effectiveValue } from '../utils/directiveValues';
 import { parseXmlDocument, xmlChildElements } from '../utils/xmlReader';
 import { walkXmlFields } from '../utils/xmlFields';
+import { trimEnds } from '../utils/trimEnds';
 import type { RunContext } from '../runContext';
 
 export function applyKvMode(events: SplunkEvent[], directives: ConfDirective[], ctx: RunContext): SplunkEvent[] {
@@ -470,7 +471,7 @@ function extractKeyValue(
       // only -- the spec says tabs are not trimmed, so the class is a literal
       // space rather than \s. Only a quoted value can have outer spaces: a bare
       // one ends at the first.
-      if (trimSpaces) value = value.replace(/^ +| +$/g, '');
+      if (trimSpaces) value = trimEnds(value, ' ');
       candidates.push({ at: start, key, value });
     }
   }
