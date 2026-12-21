@@ -314,11 +314,8 @@ export function resolveLookahead(value: string | undefined): number {
  * lookahead window. An unanchored scan after a prefix would accept a mid-line
  * date and mask a broken TIME_PREFIX.
  *
- * Compiled by `safeRegex`, because the user wrote the format: a row of
- * variable-width directives (`%H%H%H…`) backtracks, and a JS RegExp has no
- * match limit and does not read the run's deadline (#85). The limit is
- * Splunk's default MATCH_LIMIT; a format that reads a date needs far less.
- * Null for a format too long for PCRE2 to compile.
+ * A row of variable-width directives (`%H%H%H…`) backtracks, so `safeRegex`
+ * bounds the search (#85). Null for a format too long to compile.
  */
 export function timeFormatRegex(timeFormat: string, anchored: boolean): SplunkRegex | null {
   const { source, flags } = strftimeToRegex(timeFormat);
