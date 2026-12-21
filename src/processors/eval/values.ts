@@ -5,6 +5,41 @@
 export type EvalValue = string | number | boolean | null | string[];
 
 /**
+ * The largest value an expression can make, by {@link valueSize}: five times
+ * the default input cap. `a=mvappend(a,a)` or `a=a.a` doubles on each use, so
+ * a few dozen of them exhaust the process with no regex for a limit or the
+ * run's deadline to stop (#87).
+ */
+export const MAX_VALUE_SIZE = 5_000_000;
+
+/** What one value of a multivalue counts for besides its text: about what a string object takes. */
+const VALUE_OVERHEAD = 16;
+
+/** The characters of a value, plus an allowance for each value of a multivalue. */
+export function valueSize(v: EvalValue): number {
+  if (typeof v === 'string') return v.length;
+  if (!Array.isArray(v)) return 0;
+  let size = v.length * VALUE_OVERHEAD;
+  for (const one of v) size += one.length;
+  return size;
+}
+
+/** Refuse a value of `size` before it is built. */
+export function checkValueSize(size: number): void {
+  if (size > MAX_VALUE_SIZE) {
+    throw new Error(
+      `the result is larger than ${MAX_VALUE_SIZE.toLocaleString('en-US')} characters, the most the simulator holds in one value`,
+    );
+  }
+}
+
+/** `v`, unless it is over {@link MAX_VALUE_SIZE}. */
+export function sized(v: EvalValue): EvalValue {
+  checkValueSize(valueSize(v));
+  return v;
+}
+
+/**
  * What an operand is known to be before it is evaluated, which decides how the
  * comparison operators and `+` read it (propslab#522, propslab#446). A string literal, a `.`
  * concatenation and a function that always produces text are a `string`; a

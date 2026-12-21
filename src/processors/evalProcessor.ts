@@ -2,12 +2,12 @@ import type { SplunkEvent, ConfDirective, DirectiveNoOp } from '../types';
 import { fieldQuotingWarning } from '../utils/fieldRef';
 import { deleteField, hasField, setField } from '../utils/fieldBag';
 import { atDirective } from '../parser/provenance';
-import { BOOLEAN_ASSIGNMENT_ERROR, type EvalValue } from './eval/values';
+import { BOOLEAN_ASSIGNMENT_ERROR, type EvalValue, valueSize } from './eval/values';
 import { type Node, parseExpression } from './eval/parser';
 import { evalNode } from './eval/evaluator';
 import { regexFailureMessage, regexFailureReason, regexLimitMessage } from './eval/builtinShared';
-import type { RunContext, DiagnosticSink } from '../runContext';
-import { RegexDeadlineError } from '../utils/splunkRegex';
+import type { RunContext, DiagnosticSink, EvalOutputBudget } from '../runContext';
+import { checkDeadline, RegexDeadlineError } from '../utils/splunkRegex';
 
 // EVAL- as a props processor: which directives run, how their results land on
 // the event, and the diagnostics they raise. The expression language itself is
@@ -152,10 +152,26 @@ function compileEvals(evalDirectives: ConfDirective[]): CompiledEval[] {
     });
 }
 
+/**
+ * `result` as the value an EVAL or INGEST_EVAL assigns, counted towards the
+ * run's budget. Throws for a boolean: Splunk refuses the assignment outright,
+ * and writing "true" would show a field the real search never produces.
+ */
+export function assignable(result: EvalValue, budget: EvalOutputBudget): Exclude<EvalValue, boolean> {
+  if (typeof result === 'boolean') throw new Error(BOOLEAN_ASSIGNMENT_ERROR);
+  budget.add(valueSize(result));
+  return result;
+}
+
 type EvalResults = Map<string, { value: EvalValue; expression: string }>;
 
 /** Eval expressions run in parallel — compute all before applying. */
-function evaluateAll(event: SplunkEvent, compiled: CompiledEval[], reporter: EvalReporter, now: number): EvalResults {
+function evaluateAll(
+  event: SplunkEvent,
+  compiled: CompiledEval[],
+  reporter: EvalReporter,
+  { now, evalOutput }: RunContext,
+): EvalResults {
   const results: EvalResults = new Map();
   for (const c of compiled) {
     if (c.error !== null) {
@@ -163,7 +179,8 @@ function evaluateAll(event: SplunkEvent, compiled: CompiledEval[], reporter: Eva
       continue;
     }
     try {
-      const value = evalNode(c.ast, {
+      checkDeadline();
+      const result = evalNode(c.ast, {
         event,
         now,
         onStubWarning: (fn) => reporter.stub(c.dir, fn),
@@ -171,10 +188,7 @@ function evaluateAll(event: SplunkEvent, compiled: CompiledEval[], reporter: Eva
         onRegexLimit: (fn, pattern, error) =>
           reporter.regexLimit(c.dir, c.fieldName, regexLimitMessage(fn, pattern, error)),
       });
-      // Splunk refuses the assignment outright; writing "true" would show a
-      // field the real search never produces.
-      if (typeof value === 'boolean') throw new Error(BOOLEAN_ASSIGNMENT_ERROR);
-      results.set(c.fieldName, { value, expression: c.dir.value.trim() });
+      results.set(c.fieldName, { value: assignable(result, evalOutput), expression: c.dir.value.trim() });
     } catch (err) {
       if (err instanceof RegexDeadlineError) throw err;
       reporter.error(c.dir, c.fieldName, err instanceof Error ? err.message : String(err));
@@ -258,7 +272,7 @@ export function applyEvalExpressions(
   /** `ctx.now` is what now()/time() return. */
   ctx: RunContext,
 ): SplunkEvent[] {
-  const { diagnostics, now } = ctx;
+  const { diagnostics } = ctx;
   const evalDirectives = directives.filter((d) => d.directiveType === 'EVAL');
   if (evalDirectives.length === 0) return events;
 
@@ -269,7 +283,7 @@ export function applyEvalExpressions(
   const byField = new Map(compiled.map((c) => [c.fieldName, c.dir]));
 
   return events.map((event) => {
-    const results = evaluateAll(event, compiled, reporter, now);
+    const results = evaluateAll(event, compiled, reporter, ctx);
     return results.size === 0 ? event : applyResults(event, results, byField);
   });
 }

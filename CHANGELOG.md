@@ -8,6 +8,14 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Fixed
+
+- An `EVAL` or `INGEST_EVAL` result has a size limit: 5,000,000 characters for
+  one value and 200,000,000 for a run. Past it, the assignment writes nothing
+  and gives an `eval-error`. The two directives also stop at `maxRunMs`.
+  Before, `a=mvappend(a,a)` repeated 32 times used all the memory of the
+  process ([#87](https://github.com/Bimmiest/propslab-engine/issues/87)).
+
 ## 0.6.0 — 2026-12-04
 
 ### Added

@@ -1,5 +1,5 @@
 import type { SplunkEvent, ConfDirective, ValidationDiagnostic } from '../types';
-import { regexFailureMessage, regexFailureReason, regexLimitMessage } from '../processors/evalProcessor';
+import { assignable, regexFailureMessage, regexFailureReason, regexLimitMessage } from '../processors/evalProcessor';
 import { evalNode } from '../processors/eval/evaluator';
 import { type Node, parseExpression } from '../processors/eval/parser';
 import { stripLeadingUnderscoreForField } from '../utils/internalFields';
@@ -7,10 +7,10 @@ import { deleteField, setField } from '../utils/fieldBag';
 import { atDirective } from '../parser/provenance';
 import { effectiveDirective } from '../utils/directiveValues';
 import { appendTraceStep, metadataChanges } from '../utils/traceStep';
-import { BOOLEAN_ASSIGNMENT_ERROR, numArg } from '../processors/eval/values';
+import { numArg } from '../processors/eval/values';
 import { dateFromEpochSeconds, epochOutOfRangeMessage } from '../utils/epochTime';
 import type { DiagnosticsCollector, RunContext } from '../runContext';
-import { RegexDeadlineError } from '../utils/splunkRegex';
+import { checkDeadline, RegexDeadlineError } from '../utils/splunkRegex';
 
 // Split "field=expr, field2=fn(a,b)" on top-level commas only — not inside parens
 // and not inside a string literal (e.g. msg="a,b" must stay one assignment).
@@ -232,8 +232,9 @@ export function applyIngestEval(
     for (const assignment of assignments) {
       const { fieldName } = assignment;
       try {
+        checkDeadline();
         if (assignment.tree === undefined) throw assignment.error;
-        const result = evalNode(assignment.tree, {
+        const computed = evalNode(assignment.tree, {
           event: currentEvent,
           now,
           onStubWarning: (fn) => {
@@ -261,8 +262,7 @@ export function applyIngestEval(
             );
           },
         });
-        // Refused as in EVAL-: the assignment writes nothing, not "true".
-        if (typeof result === 'boolean') throw new Error(BOOLEAN_ASSIGNMENT_ERROR);
+        const result = assignable(computed, ctx.evalOutput);
         // INGEST_EVAL can rewrite the event's timestamp and raw text, not just
         // add indexed fields. Route _time/_raw to the event rather than fields.
         if (fieldName === '_time') {
