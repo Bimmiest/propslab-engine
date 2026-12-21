@@ -7,6 +7,7 @@ import { byClassName } from '../utils/asciiCompare';
 import { unquoteFieldName } from '../utils/fieldRef';
 import { getMetadataField } from '../utils/metadataFields';
 import { getField, hasField, setField } from '../utils/fieldBag';
+import { trimEnds } from '../utils/trimEnds';
 import { atDirective } from '../parser/provenance';
 import type { RunContext, DiagnosticSink, ExplanationBudget } from '../runContext';
 
@@ -153,8 +154,8 @@ function warnStrippedSourceRef(
  * were observed; the rest of ASCII whitespace is trimmed with them. Whether non-ASCII spaces such as
  * U+00A0 are trimmed is unchecked, so they are kept.
  */
+const WHITESPACE = ' \t\n\v\f\r';
 const LEADING_WHITESPACE = /^[ \t\n\v\f\r]+/;
-const TRAILING_WHITESPACE = /[ \t\n\v\f\r]+$/;
 
 /** Store a match's named groups, first-wins, and trace or explain the outcome. */
 function storeGroups(
@@ -169,7 +170,7 @@ function storeGroups(
   for (const [name, captured] of Object.entries(groups)) {
     if (captured === undefined) continue;
     const lead = LEADING_WHITESPACE.exec(captured)?.[0].length ?? 0;
-    const value = captured.slice(lead).replace(TRAILING_WHITESPACE, '');
+    const value = trimEnds(captured, WHITESPACE);
     if (value === '') {
       emptied.push(name);
       continue;
