@@ -8,6 +8,13 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Fixed
+
+- A `TIME_FORMAT` that backtracks stops at a regex limit and at `maxRunMs`, and
+  a warning with the code `regex-limit-reached` says so. Before, a row of
+  directives such as `%H%H%H…` ran past the time budget of the run
+  ([#85](https://github.com/Bimmiest/propslab-engine/issues/85)).
+
 ## 0.6.0 — 2026-12-04
 
 ### Added
