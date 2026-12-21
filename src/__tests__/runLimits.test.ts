@@ -342,3 +342,45 @@ describe('every RunLimits entry bounds the run (propslab#479)', () => {
     );
   });
 });
+
+describe('maxClones (#86)', () => {
+  const chain = (n: number, stanza: string) => ({
+    props: `${stanza}\nSHOULD_LINEMERGE = false\nTRANSFORMS-c = ${Array.from({ length: n }, (_, i) => `c${i}`).join(', ')}\n`,
+    transforms: Array.from({ length: n }, (_, i) => `[c${i}]\nREGEX = .\nCLONE_SOURCETYPE = s${i}\n`).join('\n'),
+  });
+  const cloneRun = (n: number, limits: Partial<RunLimits>, raw = 'x', stanza = '[default]') => {
+    const { props, transforms } = chain(n, stanza);
+    return runPipeline(raw, META, props, transforms, { perEventPipeline: false, now: NOW, limits });
+  };
+  const stops = (diags: ValidationDiagnostic[]) => diags.filter((d) => d.code === 'clone-limit-reached');
+
+  it('stops copies that multiply, and says so once', () => {
+    const { result, diagnostics } = cloneRun(6, { maxClones: 100 });
+    expect(result.eventCount).toBe(101);
+    expect(stops(diagnostics)).toHaveLength(1);
+    expect(stops(diagnostics)[0]).toMatchObject({
+      level: 'warning',
+      file: 'transforms.conf',
+    });
+    expect(stops(diagnostics)[0]?.stanza).toMatch(/^c\d$/);
+    expect(stops(diagnostics)[0]?.message).toContain('100 copies');
+  });
+
+  it('counts over the events of the run, and is silent at the limit exactly', () => {
+    const at = cloneRun(1, { maxClones: 3 }, 'a\nb\nc', '[st]');
+    expect(at.result.eventCount).toBe(6);
+    expect(stops(at.diagnostics)).toEqual([]);
+    const over = cloneRun(1, { maxClones: 2 }, 'a\nb\nc', '[st]');
+    expect(over.result.eventCount).toBe(5);
+    expect(stops(over.diagnostics)).toHaveLength(1);
+  });
+
+  it('does not say in the trace of an event that it made a copy that it did not make', () => {
+    const { result } = cloneRun(1, { maxClones: 0 });
+    expect(JSON.stringify(result.events[0]?.processingTrace)).not.toContain('CLONE_SOURCETYPE');
+  });
+
+  it('is 50,000 by default', () => {
+    expect(DEFAULT_LIMITS.maxClones).toBe(50_000);
+  });
+});

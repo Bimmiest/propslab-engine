@@ -8,6 +8,13 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Added
+
+- `CLONE_SOURCETYPE` makes 50,000 copies at most in one run, and a warning with
+  the new code `clone-limit-reached` says so. `limits.maxClones` changes the
+  limit. Before, seven stanzas under `[default]` made 95,901 events from one
+  ([#86](https://github.com/Bimmiest/propslab-engine/issues/86)).
+
 ## 0.6.0 — 2026-12-04
 
 ### Added
