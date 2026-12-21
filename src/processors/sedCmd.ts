@@ -172,10 +172,10 @@ function parseTransliterate(
  * reaches the regex engine as written.
  *
  * The expression is `s<d>regex<d>replacement<d>flags`: the regex and the
- * replacement each end at a delimiter. Text after the last delimiter is the
- * flags, so it does not count towards the two that must be closed.
+ * replacement each end at a delimiter. `rest` is the text after the second
+ * one: the flags, then any further commands.
  */
-function splitSedFields(trimmed: string, delimiter: string): { parts: string[]; closed: number } {
+function splitSedFields(trimmed: string, delimiter: string): { parts: string[]; closed: number; rest: string } {
   const parts: string[] = [];
   let current = '';
   let escaped = false;
@@ -195,77 +195,128 @@ function splitSedFields(trimmed: string, delimiter: string): { parts: string[]; 
     if (ch === delimiter) {
       parts.push(current);
       current = '';
+      if (parts.length === 2) return { parts, closed: 2, rest: trimmed.slice(i + 1) };
       continue;
     }
     current += ch;
   }
-  const closed = parts.length;
-  if (current) parts.push(current);
-  return { parts, closed };
+  return { parts, closed: parts.length, rest: '' };
+}
+
+/** One command of a SEDCMD value, split into its fields and not compiled. */
+interface SedFields {
+  verb: string;
+  delimiter: string;
+  parts: string[];
+  flags: string;
 }
 
 /**
- * The regex of an `s///` SEDCMD value, exactly as `parseSedExpression` would
- * compile it; null for a `y///` transliteration, which has none, and for a
- * value that is not a complete sed expression. For callers that need the
- * pattern without compiling it (the MCP server's regex-suspect list).
+ * The commands of a SEDCMD value, in order: props.conf.spec calls a sed script
+ * a space-separated list of commands (doc-derived, with no Splunk capture).
+ * Text that is no command ends the list, with a diagnostic: read as flags, it
+ * hid a second masking rule and showed the data that the rule masks (#84).
  */
+function splitSedCommands(value: string, dir?: ConfDirective, diagnostics?: DiagnosticSink): SedFields[] {
+  const commands: SedFields[] = [];
+  let text = value.trim();
+  while (text) {
+    const command = SED_COMMAND_RE.exec(text);
+    if (!command) {
+      diagnostics?.push(
+        commands.length === 0
+          ? sedWarning(
+              dir,
+              'sed-not-an-expression',
+              `"${text}" is not a sed expression and was ignored. SEDCMD takes ` +
+                's/<regex>/<replacement>/<flags> (any non-alphanumeric character may be the delimiter).',
+            )
+          : sedWarning(
+              dir,
+              'sed-text-ignored',
+              `"${text}" is not a sed command and was ignored. Only another s/// or y/// can follow a command.`,
+            ),
+      );
+      break;
+    }
+
+    const [, verb = 's', delimiter = '/'] = command;
+    const { parts, closed, rest } = splitSedFields(text, delimiter);
+    if (closed < 2) {
+      diagnostics?.push(
+        sedWarning(
+          dir,
+          'sed-delimiter-missing',
+          `"${text}" is missing its closing delimiter "${delimiter}" and was ignored. ` +
+            `SEDCMD takes s${delimiter}<regex>${delimiter}<replacement>${delimiter}<flags>.`,
+        ),
+      );
+      break;
+    }
+
+    const flags = /^\S*/.exec(rest)?.[0] ?? '';
+    const unknown = verb === 'y' ? flags : flags.replace(/[g\d]/g, '');
+    if (unknown) {
+      diagnostics?.push(
+        sedWarning(
+          dir,
+          'sed-text-ignored',
+          `"${flags}" after the last "${delimiter}" is not a flag that SEDCMD takes (g, or a number), and ` +
+            `"${unknown}" was ignored. Put a space between two commands.`,
+        ),
+      );
+    }
+    commands.push({ verb, delimiter, parts, flags });
+    text = rest.slice(flags.length).trim();
+  }
+  return commands;
+}
+
+/**
+ * The regex of each `s///` command of a SEDCMD value, in order, exactly as
+ * `parseSedCommands` compiles them. A `y///` transliteration has none. For
+ * callers that need the patterns without compiling them (the MCP server's
+ * regex-suspect list).
+ */
+export function sedPatterns(value: string): string[] {
+  return splitSedCommands(value).flatMap(({ verb, parts }) => (verb === 'y' ? [] : [parts[0] ?? '']));
+}
+
+/** The first of {@link sedPatterns}, or null when there is none. */
 export function sedPattern(value: string): string | null {
-  const trimmed = value.trim();
-  const command = SED_COMMAND_RE.exec(trimmed);
-  if (!command || command[1] === 'y') return null;
-  const { parts, closed } = splitSedFields(trimmed, command[2] ?? '/');
-  return closed < 2 ? null : (parts[0] ?? '');
+  return sedPatterns(value)[0] ?? null;
 }
 
 /**
- * Parse and compile one SEDCMD value, pushing a diagnostic for anything that
- * stops it applying. Exported for static lint (the MCP validate tool), which
- * checks every stanza's SEDCMDs whether or not a sample would reach them.
+ * Parse and compile the commands of one SEDCMD value, pushing a diagnostic for
+ * anything that stops one applying; the other commands still apply. Exported
+ * for static lint (the MCP validate tool), which checks every stanza's
+ * SEDCMDs whether or not a sample would reach them.
  */
+export function parseSedCommands(value: string, dir?: ConfDirective, diagnostics?: DiagnosticSink): SedCommand[] {
+  return splitSedCommands(value, dir, diagnostics).flatMap(
+    (fields) => compileSedCommand(fields, dir, diagnostics) ?? [],
+  );
+}
+
+/** The first of {@link parseSedCommands}, or null when none compiles. Reports on every command. */
 export function parseSedExpression(
   value: string,
   dir?: ConfDirective,
   diagnostics?: DiagnosticSink,
 ): SedCommand | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
+  return parseSedCommands(value, dir, diagnostics)[0] ?? null;
+}
 
-  const command = SED_COMMAND_RE.exec(trimmed);
-  if (!command) {
-    diagnostics?.push(
-      sedWarning(
-        dir,
-        'sed-not-an-expression',
-        `"${trimmed}" is not a sed expression and was ignored. SEDCMD takes ` +
-          's/<regex>/<replacement>/<flags> (any non-alphanumeric character may be the delimiter).',
-      ),
-    );
-    return null;
-  }
-
-  const [, verb, delimiter] = command;
-  const { parts, closed } = splitSedFields(trimmed, delimiter ?? '/');
-
-  if (closed < 2) {
-    diagnostics?.push(
-      sedWarning(
-        dir,
-        'sed-delimiter-missing',
-        `"${trimmed}" is missing its closing delimiter "${delimiter}" and was ignored. ` +
-          `SEDCMD takes s${delimiter}<regex>${delimiter}<replacement>${delimiter}<flags>.`,
-      ),
-    );
-    return null;
-  }
-
-  if (verb === 'y') {
-    return parseTransliterate(parts, delimiter ?? '/', dir, diagnostics);
-  }
+function compileSedCommand(
+  { verb, delimiter, parts, flags }: SedFields,
+  dir?: ConfDirective,
+  diagnostics?: DiagnosticSink,
+): SedCommand | null {
+  if (verb === 'y') return parseTransliterate(parts, delimiter, dir, diagnostics);
 
   const patternStr = parts[0] ?? '';
   const replacement = buildReplacement(parts[1] ?? '');
-  const flags = parts[2] ?? '';
   const isGlobal = flags.includes('g');
 
   // The s/.../.../N occurrence flag (replace only the Nth match) is not simulated —
@@ -324,13 +375,9 @@ export function applySedCommands(events: SplunkEvent[], directives: ConfDirectiv
       }
     },
   };
-  const commands: (SedCommand & { directive: ConfDirective })[] = [];
-  for (const dir of sedDirectives) {
-    const cmd = parseSedExpression(dir.value, dir, parseSink);
-    if (cmd) {
-      commands.push({ ...cmd, directive: dir });
-    }
-  }
+  const commands = sedDirectives.flatMap((dir) =>
+    parseSedCommands(dir.value, dir, parseSink).map((cmd) => ({ ...cmd, directive: dir })),
+  );
 
   if (commands.length === 0) return events;
 
@@ -341,7 +388,10 @@ export function applySedCommands(events: SplunkEvent[], directives: ConfDirectiv
     // A SEDCMD that leaves _raw byte-for-byte identical is the classic silent
     // no-op: the masking rule ships, the data is not masked, and the preview
     // looks exactly like a working one.
-    const noOps: DirectiveNoOp[] = [];
+    // Per directive: one command of a value that finds nothing is no fault when
+    // another of them changes the event.
+    const misses = new Map<ConfDirective, DirectiveNoOp>();
+    const applied = new Set<ConfDirective>();
 
     for (const cmd of commands) {
       const before = raw;
@@ -373,6 +423,7 @@ export function applySedCommands(events: SplunkEvent[], directives: ConfDirectiv
         // Each command is attributed separately: two SEDCMDs masking two
         // different fields must not collapse into one undifferentiated "masking
         // happened" note.
+        applied.add(cmd.directive);
         mutations.push({
           traceIndex: event.processingTrace.length + traces.length,
           rawBefore: before,
@@ -387,7 +438,7 @@ export function applySedCommands(events: SplunkEvent[], directives: ConfDirectiv
       } else {
         const limitHit = cmd.pattern?.lastError;
         const site = { directive: cmd.directive.key, file: 'props.conf' as const, line: cmd.directive.line };
-        noOps.push({
+        const missed: DirectiveNoOp = {
           ...site,
           phase: 'index-time',
           reason:
@@ -401,10 +452,12 @@ export function applySedCommands(events: SplunkEvent[], directives: ConfDirectiv
                 : cmd.pattern
                   ? explainNoMatch(cmd.pattern.source, before, ctx.explanations.take(noOpDirectiveKey(site)))
                   : { kind: 'no-match' },
-        });
+        };
+        if (limitHit !== undefined || !misses.has(cmd.directive)) misses.set(cmd.directive, missed);
       }
     }
 
+    const noOps = [...misses].filter(([dir]) => !applied.has(dir)).map(([, noOp]) => noOp);
     return {
       ...event,
       _raw: raw,

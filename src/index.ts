@@ -56,7 +56,7 @@ export { runPipeline } from './pipeline';
 export { regexFailureMessage } from './processors/eval/builtinShared';
 export { type Node, parseExpression } from './processors/eval/parser';
 export { parseExtractValue } from './processors/fieldExtractor';
-export { applySedCommands, parseSedExpression, sedPattern } from './processors/sedCmd';
+export { applySedCommands, parseSedCommands, parseSedExpression, sedPattern, sedPatterns } from './processors/sedCmd';
 export { extractTimestamps, EXTRA_TIME_FIELD_NAMES, resolveLookahead } from './processors/timestampExtractor';
 export { readTimestampLocation } from './processors/timestampRecognizer';
 export { matchInputs, type RegexMatchInfo } from './regexMatch';

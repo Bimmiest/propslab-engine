@@ -296,6 +296,7 @@ export const DIAGNOSTIC_CODES = [
   'sed-delimiter-missing',
   'sed-sets-unequal-length',
   'sed-flag-not-simulated',
+  'sed-text-ignored',
   'transform-no-write-meta',
   'report-no-format',
   // Patterns and expressions

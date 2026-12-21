@@ -74,9 +74,10 @@ The directive levels above do not apply to eval _functions_. The functions have 
 
 ## Simplified
 
-- **`SEDCMD` occurrence flag.** The `s/` substitute form and the `y/` transliterate form are both simulated. Each of these emits a warning, and the engine does not drop it silently:
+- **`SEDCMD` occurrence flag.** The `s/` substitute form and the `y/` transliterate form are both simulated, and so are several commands in one value with spaces between them (doc-derived, not confirmed on a Splunk instance). Each of these emits a warning, and the engine does not drop it silently:
   - the numeric occurrence flag (`s/…/…/2`)
   - a value that is not a sed expression
+  - text after a command that is not a flag and not another command
   - a `y///` with two character sets of different lengths
   - a pattern that does not compile.
 - **Delimited `INDEXED_EXTRACTIONS` overrides apply to `csv`/`tsv`/`psv` only.** The engine honours these overrides for the delimited formats: `FIELD_DELIMITER`, `FIELD_QUOTE`, `FIELD_NAMES`, `HEADER_FIELD_LINE_NUMBER`, `PREAMBLE_REGEX`, `FIELD_HEADER_REGEX`, the header-side delimiters (`HEADER_FIELD_DELIMITER`/`HEADER_FIELD_QUOTE`) and `MISSING_VALUE_REGEX`. `w3c` keeps its own `#Fields` header mechanism, and the overrides do not change it there.
