@@ -74,7 +74,7 @@ The directive levels above do not apply to eval _functions_. The functions have 
 
 ## Simplified
 
-- **`SEDCMD` occurrence flag.** The `s/` substitute form and the `y/` transliterate form are both simulated, and so are several commands in one value with spaces between them (doc-derived, not confirmed on a Splunk instance). Each of these emits a warning, and the engine does not drop it silently:
+- **`SEDCMD` occurrence flag.** The `s/` substitute form and the `y/` transliterate form are both simulated, and so are several commands in one value with spaces between them (doc-derived, from the example in [Anonymize data](https://help.splunk.com/en/splunk-enterprise/get-started/get-data-in/10.0/configure-event-processing/anonymize-data), and not confirmed on a Splunk instance). Each of these emits a warning, and the engine does not drop it silently:
   - the numeric occurrence flag (`s/…/…/2`)
   - a value that is not a sed expression
   - text after a command that is not a flag and not another command
