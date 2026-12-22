@@ -15,6 +15,12 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
   limit. Before, seven stanzas under `[default]` made 95,901 events from one
   ([#86](https://github.com/Bimmiest/propslab-engine/issues/86)).
 
+### Fixed
+
+- A long run of spaces inside a value does not make `KV_MODE` or `EXTRACT`
+  slow. Before, 983 KB of such text took 10 s and ran past `maxRunMs`
+  ([#88](https://github.com/Bimmiest/propslab-engine/issues/88)).
+
 ## 0.6.0 — 2026-12-04
 
 ### Added
