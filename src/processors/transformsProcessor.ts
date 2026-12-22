@@ -234,6 +234,21 @@ function cloneEvent(event: SplunkEvent, cloneType: string, processor: string, ph
   };
 }
 
+/** Say, once per run, that CLONE_SOURCETYPE stopped at `RunLimits.maxClones`. */
+function warnCloneLimit(run: TransformsRun, site: StanzaSite): void {
+  run.diagnostics.report('maxClones', {
+    code: 'clone-limit-reached',
+    level: 'warning',
+    message:
+      `CLONE_SOURCETYPE stopped at ${run.ctx.limits.maxClones.toLocaleString('en-US')} copies, the most one run makes. ` +
+      'Splunk makes the rest, and the preview does not show them. A copy that matches a CLONE_SOURCETYPE ' +
+      'transform is copied again: transforms under [default] apply to each new sourcetype.',
+    file: 'transforms.conf',
+    ...positionOfKeyOrStanza(site.stanza, 'CLONE_SOURCETYPE'),
+    stanza: site.stanzaName,
+  });
+}
+
 /** Route a matched transform's result onto the event, tracing and cloning as it says. */
 function applyMatch(run: TransformsRun, state: EventState, site: StanzaSite, result: TransformResult): void {
   const { phase, diagnostics } = run;
@@ -282,17 +297,19 @@ function applyMatch(run: TransformsRun, state: EventState, site: StanzaSite, res
     phase === 'index-time'
       ? effectiveDirective(transformStanza.directives, 'CLONE_SOURCETYPE')?.value.trim()
       : undefined;
+  const copied = cloneType && run.ctx.clones.take() ? cloneType : undefined;
+  if (cloneType && !copied) warnCloneLimit(run, site);
   const metaChanges = metadataChanges(state.event.metadata, routed.metadata);
   const processor = `${site.listLabel}:${stanzaName}`;
   const step: ProcessingStep = {
     processor,
     phase,
-    description: describeMatch(result, discardedFields, cloneType, metaDropped),
+    description: describeMatch(result, discardedFields, copied, metaDropped),
     ...writtenFields(Object.keys(effective.fields), phase, state.event.fields),
     ...(metaChanges.length > 0 ? { metadataChanges: metaChanges } : {}),
   };
   state.event = appendTraceStep(routed, step, beforeRaw);
-  if (cloneType) state.clones.push(cloneEvent(state.event, cloneType, processor, phase));
+  if (copied) state.clones.push(cloneEvent(state.event, copied, processor, phase));
 }
 
 /**
