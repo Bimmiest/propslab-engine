@@ -8,8 +8,22 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Added
+
+- `CLONE_SOURCETYPE` makes 50,000 copies at most in one run, and a warning with
+  the new code `clone-limit-reached` says so. `limits.maxClones` changes the
+  limit. Before, seven stanzas under `[default]` made 95,901 events from one
+  ([#86](https://github.com/Bimmiest/propslab-engine/issues/86)).
+
 ### Fixed
 
+- A long run of spaces inside a value does not make `KV_MODE` or `EXTRACT`
+  slow. Before, 983 KB of such text took 10 s and ran past `maxRunMs`
+  ([#88](https://github.com/Bimmiest/propslab-engine/issues/88)).
+- A `TIME_FORMAT` that backtracks stops at a regex limit and at `maxRunMs`, and
+  a warning with the code `regex-limit-reached` says so. Before, a row of
+  directives such as `%H%H%H…` ran past the time budget of the run
+  ([#85](https://github.com/Bimmiest/propslab-engine/issues/85)).
 - An `EVAL` or `INGEST_EVAL` result has a size limit: 5,000,000 characters for
   one value and 200,000,000 for a run. Past it, the assignment writes nothing
   and gives an `eval-error`. The two directives also stop at `maxRunMs`.

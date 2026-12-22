@@ -11,11 +11,11 @@
 // pattern stops is approximate; the subjects below sit far from the boundary.
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { extractFields } from '../processors/fieldExtractor';
 import { runPipeline } from '../pipeline';
 import { describeNoOp } from '../noOpExplainer';
-import type { ConfDirective, EventMetadata, SplunkEvent, ValidationDiagnostic } from '../types';
+import type { ConfDirective, EventMetadata, PipelineOptions, SplunkEvent, ValidationDiagnostic } from '../types';
 import { runCtx, FIXED_NOW, AT_FIXED_NOW } from './runCtx';
 import { makeEvent } from '../test/makeEvent';
 
@@ -209,5 +209,56 @@ describe('propslab#874 — a scan for every match that stops at a limit after th
     const { result, diagnostics } = run(LONG, '[st]\nTRANSFORMS-a = mask, stop\n', transforms);
     expect(result.events[0]!._raw).toBe(`X1 X2 ${'a'.repeat(30)} x3`);
     expect(limitWarnings(diagnostics).map((d) => d.directiveKey)).toEqual(['INGEST_EVAL', 'STOP_PROCESSING_IF']);
+  });
+});
+
+// The simulator's own bound, not a Splunk behaviour claim (#85).
+describe('a TIME_FORMAT that backtracks', () => {
+  const NOW = Date.UTC(2026, 8, 1);
+  const go = (props: string, raw: string, options: Partial<PipelineOptions> = {}) =>
+    runPipeline(
+      raw,
+      { index: 'main', host: 'h', source: '/log', sourcetype: 'st' },
+      `[st]\nSHOULD_LINEMERGE = false\n${props}`,
+      '',
+      {
+        perEventPipeline: false,
+        now: NOW,
+        ...options,
+      },
+    );
+  const backtracks = `TIME_FORMAT = ${'%H'.repeat(40)}X\nMAX_TIMESTAMP_LOOKAHEAD = 128\n`;
+
+  it.each([
+    ['unanchored', ''],
+    ['after a TIME_PREFIX', 'TIME_PREFIX = ^\n'],
+  ])('stops at the match limit, %s, and says so once', (_name, prefix) => {
+    const { result, diagnostics } = go(`${prefix}${backtracks}`, `${'1'.repeat(60)} X\n`.repeat(3));
+    const hits = diagnostics.filter((d) => d.code === 'regex-limit-reached' && d.directiveKey === 'TIME_FORMAT');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ level: 'warning', file: 'props.conf' });
+    const last = result.events[0]?.processingTrace.find((s) => s.processor === 'timestampExtractor');
+    expect(last?.description).toContain('stopped at a regex limit');
+  });
+
+  it('reads the deadline of the run in its search', () => {
+    let clock = 0;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    try {
+      const { diagnostics } = go('TIME_FORMAT = %Y\n', 'at 2026', {
+        limits: { maxRunMs: 1_000 },
+        onStage: (stage) => {
+          if (stage === 'Timestamp') clock = 2_000;
+        },
+      });
+      expect(diagnostics.filter((d) => d.code === 'time-budget-reached')).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('still reads a date that a normal format finds past a U+00A0', () => {
+    const { result } = go('TIME_FORMAT = %Y-%m-%d %H:%M:%S\n', '\u00a02026-08-30 10:00:00 x');
+    expect(result.events[0]?._time?.toISOString()).toBe('2026-08-30T10:00:00.000Z');
   });
 });

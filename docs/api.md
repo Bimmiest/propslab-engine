@@ -35,6 +35,7 @@ of the recording, and the result stays the same.
 |---|---|---|
 | `maxRawChars` | 1,000,000 | The engine cuts the input at the last complete line before the limit. A warning says so. |
 | `maxEvents` | 25,000 | Line breaking stops, and the engine drops the rest of the input. A warning says so. |
+| `maxClones` | 50,000 | `CLONE_SOURCETYPE` makes no more copies. The events that it already made stay, and a warning says so. |
 | `explanationsPerDirective` | 50 | The engine stops the analysis of the events that a directive did not match ([no-ops](#the-cost-of-a-no-op)). |
 | `maxRunMs` | no limit | The stages stop at the next regex call, and an error names the stage. |
 
@@ -111,7 +112,7 @@ Patterns and expressions:
 | Code | What it means |
 |---|---|
 | `regex-invalid` | A pattern does not compile. The message gives the reason from PCRE2. |
-| `regex-limit-reached` | A search for each match stopped at a regex limit. The result holds only the matches before the limit. |
+| `regex-limit-reached` | A search for each match stopped at a regex limit. The result holds only the matches before the limit. For `TIME_FORMAT`, the engine did not read the timestamp. |
 | `eval-error` | An `EVAL-`, `INGEST_EVAL` or `STOP_PROCESSING_IF` expression did not parse, or did not evaluate. |
 | `eval-function-not-simulated` | The engine does not fully simulate an eval function. The result can be different from Splunk. |
 
@@ -128,6 +129,7 @@ The events:
 | `meta-fields-dropped` | `DEST_KEY = _meta` replaced `_meta`, and removed the indexed fields that were in it. |
 | `raw-text-dropped` | `DEST_KEY = _raw` replaced the event, and removed most of its text. |
 | `clone-loop` | `CLONE_SOURCETYPE` clones to a sourcetype that is already in the chain. The engine stops there. |
+| `clone-limit-reached` | `CLONE_SOURCETYPE` made `maxClones` copies in the run. The engine makes no more. |
 | `sourcetype-assigned` | A `[source::…]` or `[host::…]` stanza assigned the sourcetype at input. |
 | `sourcetype-renamed` | `rename` changed the sourcetype that search time reads. |
 | `clones-not-rematched` | In batch mode, search time does not match the stanzas again for the clones. Set `perEventPipeline`. |

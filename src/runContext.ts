@@ -25,9 +25,16 @@ export interface RunLimits {
    * The most events line breaking produces. It stops at this many, and the
    * rest of the input is dropped with a warning: a `LINE_BREAKER` that breaks
    * on every character turns a megabyte into a million events, which no caller
-   * can hold, clone or render. CLONE_SOURCETYPE copies come on top of it.
+   * can hold, clone or render. CLONE_SOURCETYPE copies come on top of it, up
+   * to `maxClones`.
    */
   readonly maxEvents: number;
+  /**
+   * The most CLONE_SOURCETYPE copies one run makes. A copy gets the TRANSFORMS
+   * of its new sourcetype and can be copied again, so a few stanzas under
+   * `[default]` multiply one event into hundreds of thousands (#86).
+   */
+  readonly maxClones: number;
   /**
    * Missed events a directive's no-match is analysed for (the partial-match
    * probe), per run. Later misses record `{ kind: 'not-explained' }`: each
@@ -48,6 +55,7 @@ export interface RunLimits {
 export const DEFAULT_LIMITS: RunLimits = Object.freeze({
   maxRawChars: 1_000_000,
   maxEvents: 25_000,
+  maxClones: 50_000,
   explanationsPerDirective: 50,
   maxRunMs: Infinity,
 });
@@ -138,6 +146,17 @@ function createBudget(limit: number): ExplanationBudget {
   };
 }
 
+/** How many CLONE_SOURCETYPE copies the run can still make. */
+export interface CloneBudget {
+  /** True while the run is under `limits.maxClones`, counting this call. */
+  take(): boolean;
+}
+
+function createCloneBudget(limit: number): CloneBudget {
+  let used = 0;
+  return { take: () => used < limit && ++used > 0 };
+}
+
 /**
  * The most text the EVAL and INGEST_EVAL results of one run hold together, by
  * `valueSize`. Each result has a limit of its own (`MAX_VALUE_SIZE`), but a
@@ -204,6 +223,7 @@ export interface RunContext {
   readonly deadline: number;
   readonly explanations: ExplanationBudget;
   readonly evalOutput: EvalOutputBudget;
+  readonly clones: CloneBudget;
   /** Per-run cache of compiled config; see {@link RunMemo}. */
   readonly memo: RunMemo;
   /** Told as each stage starts. See `PipelineOptions.onStage`. */
@@ -231,6 +251,7 @@ export function createRunContext(init: RunContextInit): RunContext {
     deadline: init.deadline ?? Date.now() + limits.maxRunMs,
     explanations: createBudget(limits.explanationsPerDirective),
     evalOutput: createEvalOutputBudget(),
+    clones: createCloneBudget(limits.maxClones),
     memo: createMemo(),
     ...(init.onStage ? { onStage: init.onStage } : {}),
   });
