@@ -314,6 +314,7 @@ export const DIAGNOSTIC_CODES = [
   'meta-fields-dropped',
   'raw-text-dropped',
   'clone-loop',
+  'clone-limit-reached',
   'sourcetype-assigned',
   'sourcetype-renamed',
   'clones-not-rematched',

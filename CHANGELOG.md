@@ -10,12 +10,23 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ### Added
 
+- `CLONE_SOURCETYPE` makes 50,000 copies at most in one run, and a warning with
+  the new code `clone-limit-reached` says so. `limits.maxClones` changes the
+  limit. Before, seven stanzas under `[default]` made 95,901 events from one
+  ([#86](https://github.com/Bimmiest/propslab-engine/issues/86)).
 - `parseSedCommands` and `sedPatterns` read each command of a `SEDCMD` value.
   `parseSedExpression` and `sedPattern` still give the first one
   ([#84](https://github.com/Bimmiest/propslab-engine/issues/84)).
 
 ### Fixed
 
+- A long run of spaces inside a value does not make `KV_MODE` or `EXTRACT`
+  slow. Before, 983 KB of such text took 10 s and ran past `maxRunMs`
+  ([#88](https://github.com/Bimmiest/propslab-engine/issues/88)).
+- A `TIME_FORMAT` that backtracks stops at a regex limit and at `maxRunMs`, and
+  a warning with the code `regex-limit-reached` says so. Before, a row of
+  directives such as `%H%H%H…` ran past the time budget of the run
+  ([#85](https://github.com/Bimmiest/propslab-engine/issues/85)).
 - A `SEDCMD` with several commands, such as `s/a/b/g s/c/d/g`, runs all of them.
   Before, only the first ran, with no diagnostic, so the preview showed data
   that the config masks. Text after a command that is not a flag and not

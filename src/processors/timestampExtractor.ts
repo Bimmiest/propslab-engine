@@ -299,6 +299,8 @@ function notFound(search: Exclude<TimestampSearch, { found: true }>): string {
       return 'TIME_PREFIX did not match this event';
     case 'format-unmatched':
       return 'TIME_FORMAT did not match this event';
+    case 'format-limit':
+      return `The search for TIME_FORMAT stopped at a regex limit (${search.error})`;
     case 'unparsable':
       return `Could not parse "${search.text}" with TIME_FORMAT`;
     case 'unrecognised':
@@ -677,7 +679,22 @@ export function createTimestampReader(
     diagnostics,
     inEvent,
   });
-  return (text) => batch.read(finder.find(text));
+  return (text) => {
+    const search = finder.find(text);
+    if (!search.found && search.reason === 'format-limit') {
+      reportOnce(diagnostics, {
+        code: 'regex-limit-reached',
+        level: 'warning',
+        message:
+          `The search for TIME_FORMAT (${location.timeFormat ?? ''}) stopped at a regex limit (${search.error}), ` +
+          'so the timestamp of the event was not read. A row of directives with no text between them is the usual cause.',
+        file: 'props.conf',
+        ...atDirective(timeFormatDir),
+        directiveKey: 'TIME_FORMAT',
+      });
+    }
+    return batch.read(search);
+  };
 }
 
 /** `event` with `reading` applied: its `_time`, its time fields and its trace step. */

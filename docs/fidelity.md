@@ -120,7 +120,7 @@ The engine does these things in a way that no Splunk recording confirms. The not
 
   The limits bound each match, not a whole run. `limits.maxRunMs` stops a run between two matches, and an error names the stage where it stopped. A run can go past its budget by one match, so a consumer that runs patterns that it did not write runs the engine in a thread that it can stop ([api.md](api.md)). propslab's app and its MCP server do this, and [propslab's fidelity.md](https://github.com/Bimmiest/propslab/blob/main/docs/fidelity.md) says how.
 
-- **Raw data capped at 1 MB** (`limits.maxRawChars`). The pipeline _truncates_ the input at the last complete line. Thus it drops the partial event at the end, and does not break it incorrectly. A warning says so, and gives the line from which the input was dropped. Line breaking also stops at 25,000 events (`limits.maxEvents`). Without this limit, a `LINE_BREAKER` that breaks on each character makes a million events.
+- **Raw data capped at 1 MB** (`limits.maxRawChars`). The pipeline _truncates_ the input at the last complete line. Thus it drops the partial event at the end, and does not break it incorrectly. A warning says so, and gives the line from which the input was dropped. Line breaking also stops at 25,000 events (`limits.maxEvents`). Without this limit, a `LINE_BREAKER` that breaks on each character makes a million events. `CLONE_SOURCETYPE` stops at 50,000 copies in a run (`limits.maxClones`), because a copy can be copied again.
 
 - **Sourcetype stanzas match by strict equality.** Real Splunk does the same, because sourcetype names are literal, with no wildcards. This note is here so that contributors do not add wildcard support by analogy with `source::` / `host::`.
 
