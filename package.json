@@ -55,7 +55,7 @@
     "test:mutation:canary": "stryker run --mutate src/utils/wildcardMatch.ts --reporters json && node scripts/check-mutation-canary.mjs"
   },
   "dependencies": {
-    "pcre2-wasm-utf16": "github:Bimmiest/pcre2-wasm-utf16#8651a3023bf1f0a683f67203adce2c73a33f03e6"
+    "pcre2-wasm-utf16": "github:Bimmiest/pcre2-wasm-utf16#6c93f044f3c2e17e78148db517dfb9c3c08027a7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
