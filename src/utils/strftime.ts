@@ -114,6 +114,9 @@ function tokeniseUncached(format: string): TokenisedFormat {
  *
  * The returned regex is **not** anchored so it can be used with
  * `String.prototype.match` to find timestamps embedded in larger strings.
+ * It has no match limit, so do not run it for a format that a user wrote on
+ * text that the format did not match: the engine searches with
+ * `timeFormatRegex` (#85).
  */
 export function strftimeToRegex(format: string): RegExp {
   return tokenise(format).regex;
@@ -282,6 +285,8 @@ const YEARLESS_FUTURE_TOLERANCE_MS = 2 * 86_400_000;
  * when the format does not match.
  */
 function captureBag(text: string, format: string): CaptureBag | null {
+  // A JS RegExp on a user's format is safe here: `text` is what the bounded
+  // search in timestampRecognizer.ts matched, so this repeats that match.
   const { regex, captures } = tokenise(format);
   const match = text.match(regex);
   if (!match) {

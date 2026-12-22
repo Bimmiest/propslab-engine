@@ -78,7 +78,8 @@ interface CompiledTimeConfig {
   config: TimeConfig;
   /** undefined: no TIME_PREFIX, or an empty one. null: one that will not compile. */
   prefixRegex: SplunkRegex | null | undefined;
-  formatRegex: RegExp | null;
+  /** null: no TIME_FORMAT, or one too long to compile. */
+  formatRegex: SplunkRegex | null;
   tzAlias: ReadonlyMap<string, string>;
   now: Date | undefined;
 }

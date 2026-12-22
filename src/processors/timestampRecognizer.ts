@@ -12,7 +12,7 @@
  */
 
 import type { ConfDirective } from '../types';
-import { safeRegex } from '../utils/splunkRegex';
+import { DEFAULT_MATCH_LIMIT, safeRegex, type SplunkRegex } from '../utils/splunkRegex';
 import {
   parseTimestampDetailed,
   strftimeToRegex,
@@ -313,10 +313,13 @@ export function resolveLookahead(value: string | undefined): number {
  * allowing only the leading whitespace strptime skips. Without one it scans the
  * lookahead window. An unanchored scan after a prefix would accept a mid-line
  * date and mask a broken TIME_PREFIX.
+ *
+ * A row of variable-width directives (`%H%H%H…`) backtracks, so `safeRegex`
+ * bounds the search (#85). Null for a format too long to compile.
  */
-export function timeFormatRegex(timeFormat: string, anchored: boolean): RegExp {
-  const formatRegex = strftimeToRegex(timeFormat);
-  return anchored ? new RegExp(`^\\s*(?:${formatRegex.source})`, formatRegex.flags) : formatRegex;
+export function timeFormatRegex(timeFormat: string, anchored: boolean): SplunkRegex | null {
+  const { source, flags } = strftimeToRegex(timeFormat);
+  return safeRegex(anchored ? `^\\s*(?:${source})` : source, flags, { matchLimit: DEFAULT_MATCH_LIMIT });
 }
 
 /** Where a TIME_FORMAT matched, and the text to parse. */
@@ -334,7 +337,7 @@ export function matchTimeFormat(
   raw: string,
   searchStart: number,
   searchEnd: number,
-  formatRegex: RegExp,
+  formatRegex: SplunkRegex,
 ): TimeFormatMatch | null {
   const formatMatch = formatRegex.exec(raw.substring(searchStart, searchEnd));
   if (!formatMatch) return null;
@@ -383,6 +386,8 @@ export type TimestampSearch =
       parsed: ParsedTimestamp;
     }
   | { found: false; reason: 'prefix-broken' | 'prefix-unmatched' | 'format-unmatched' | 'unrecognised' }
+  /** The search for TIME_FORMAT stopped at a PCRE2 limit, which `error` names. */
+  | { found: false; reason: 'format-limit'; error: string }
   /** TIME_FORMAT matched `text`, which would not parse. */
   | { found: false; reason: 'unparsable'; text: string };
 
@@ -419,9 +424,14 @@ export function createTimestampFinder(
     }
     const searchEnd = Math.min(searchStart + lookahead, raw.length);
 
-    if (timeFormat !== undefined && formatRegex !== null) {
-      const match = matchTimeFormat(raw, searchStart, searchEnd, formatRegex);
-      if (!match) return { found: false, reason: 'format-unmatched' };
+    if (timeFormat !== undefined) {
+      const match = formatRegex && matchTimeFormat(raw, searchStart, searchEnd, formatRegex);
+      if (!match) {
+        const error = formatRegex?.lastError;
+        return error === undefined
+          ? { found: false, reason: 'format-unmatched' }
+          : { found: false, reason: 'format-limit', error };
+      }
       const parsed = parseTimestampDetailed(match.text, timeFormat, options);
       if (!parsed) return { found: false, reason: 'unparsable', text: match.text };
       return { found: true, source: 'TIME_FORMAT', format: timeFormat, ...match, parsed };

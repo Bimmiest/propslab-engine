@@ -111,7 +111,7 @@ Patterns and expressions:
 | Code | What it means |
 |---|---|
 | `regex-invalid` | A pattern does not compile. The message gives the reason from PCRE2. |
-| `regex-limit-reached` | A search for each match stopped at a regex limit. The result holds only the matches before the limit. |
+| `regex-limit-reached` | A search for each match stopped at a regex limit. The result holds only the matches before the limit. For `TIME_FORMAT`, the engine did not read the timestamp. |
 | `eval-error` | An `EVAL-`, `INGEST_EVAL` or `STOP_PROCESSING_IF` expression did not parse, or did not evaluate. |
 | `eval-function-not-simulated` | The engine does not fully simulate an eval function. The result can be different from Splunk. |
 
