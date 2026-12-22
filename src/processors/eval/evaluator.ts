@@ -14,6 +14,9 @@ import {
   compare,
   isNumericValue,
   numArg,
+  checkValueSize,
+  sized,
+  valueSize,
   toBool,
   toStr,
   toTri,
@@ -90,7 +93,7 @@ function evalConcat(node: NodeOf<'concat'>, ctx: EvalCtx): EvalValue {
   if (left === null) return null;
   const right = evalNode(node.right, ctx);
   if (right === null) return null;
-  return toStr(left) + toStr(right);
+  return sized(toStr(left) + toStr(right));
 }
 
 /**
@@ -150,7 +153,7 @@ export function evalNode(node: Node, ctx: EvalCtx): EvalValue {
       const l = evalNode(node.left, ctx);
       const r = evalNode(node.right, ctx);
       return node.op === '+'
-        ? addOrConcat(l, r, staticType(node.left), staticType(node.right))
+        ? sized(addOrConcat(l, r, staticType(node.left), staticType(node.right)))
         : arith(l, r, node.op as '-' | '*' | '/' | '%');
     }
     case 'compare':
@@ -189,6 +192,17 @@ function* pairs(nodes: Node[]): Generator<[Node, Node]> {
     if (test === undefined || result === undefined) return;
     yield [test, result];
   }
+}
+
+/** The arguments of one call, which are all in memory together: refused past ten values of the largest size. */
+function evalArgs(nodes: Node[], ctx: EvalCtx): EvalValue[] {
+  let size = 0;
+  return nodes.map((node) => {
+    const value = evalNode(node, ctx);
+    size += valueSize(value);
+    checkValueSize(size / 10);
+    return value;
+  });
 }
 
 /**
@@ -237,11 +251,7 @@ function evalCall(name: string, argNodes: Node[], ctx: EvalCtx): EvalValue {
       return evalBuiltin(fn, args, ctx);
     }
     default:
-      return evalBuiltin(
-        fn,
-        argNodes.map((n) => evalNode(n, ctx)),
-        ctx,
-      );
+      return sized(evalBuiltin(fn, evalArgs(argNodes, ctx), ctx));
   }
 }
 

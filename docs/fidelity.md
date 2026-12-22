@@ -121,6 +121,8 @@ The engine does these things in a way that no Splunk recording confirms. The not
 
 - **Raw data capped at 1 MB** (`limits.maxRawChars`). The pipeline _truncates_ the input at the last complete line. Thus it drops the partial event at the end, and does not break it incorrectly. A warning says so, and gives the line from which the input was dropped. Line breaking also stops at 25,000 events (`limits.maxEvents`). Without this limit, a `LINE_BREAKER` that breaks on each character makes a million events. `CLONE_SOURCETYPE` stops at 50,000 copies in a run (`limits.maxClones`), because a copy can be copied again.
 
+- **The size of eval results is capped.** One value of `EVAL` or `INGEST_EVAL` can hold 5,000,000 characters, and the results of one run can hold 200,000,000 together. An expression that passes a limit writes no field, and an `eval-error` says so. Without these limits, `a=mvappend(a,a)` some 30 times uses all the memory of the process.
+
 - **Sourcetype stanzas match by strict equality.** Real Splunk does the same, because sourcetype names are literal, with no wildcards. This note is here so that contributors do not add wildcard support by analogy with `source::` / `host::`.
 
 [CHANGELOG.md](../CHANGELOG.md) gives the history of the fixes from this repository, and [propslab's CHANGELOG](https://github.com/Bimmiest/propslab/blob/main/CHANGELOG.md) the history before the move.

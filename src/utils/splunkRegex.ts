@@ -134,7 +134,8 @@ export function withRegexDeadline<T>(at: number, fn: () => T): T {
   }
 }
 
-function checkDeadline(): void {
+/** Throw once the deadline of {@link withRegexDeadline} is past. For a loop whose work is not regex calls. */
+export function checkDeadline(): void {
   if (deadline !== Infinity && Date.now() > deadline) throw new RegexDeadlineError();
 }
 

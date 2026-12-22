@@ -343,6 +343,82 @@ describe('every RunLimits entry bounds the run (propslab#479)', () => {
   });
 });
 
+describe('the size of eval results (#87)', () => {
+  const evalErrors = (diags: ValidationDiagnostic[]) => diags.filter((d) => d.code === 'eval-error');
+  const ingest = (raw: string, assignments: string, limits: Partial<RunLimits> = {}) =>
+    runPipeline(raw, META, `${UNMERGED}TRANSFORMS-t = t\n`, `[t]\nINGEST_EVAL = ${assignments}\n`, {
+      perEventPipeline: false,
+      now: NOW,
+      limits,
+    });
+
+  it.each<[string, string, number?]>([
+    ['mvappend', 'a=mvappend(a,a)'],
+    ['the . operator', 'a=a.a'],
+    ['the + operator', 'a=a+a'],
+    ['mvjoin', 'a=mvjoin(mvappend(a,a),a)'],
+    ['replace', 'a=replace(a,"x",a)', 6],
+  ])('stops a value that %s doubles', (_name, step, times = 40) => {
+    const { result, diagnostics } = ingest('x', ['a="xx"', ...Array<string>(times).fill(step)].join(', '));
+    expect(result.eventCount).toBe(1);
+    expect(evalErrors(diagnostics)[0]?.message).toContain('5,000,000 characters');
+    const value = result.events[0]?.fields['a'];
+    expect([value].flat().join('').length).toBeLessThanOrEqual(5_000_000);
+  });
+
+  it('keeps a value at the limit, and refuses one character more', () => {
+    const build = (extra: string) => `a=replace(_raw,"x",_raw).${extra}`;
+    const raw = 'x'.repeat(2_000);
+    expect(evalErrors(ingest(raw, `${build('""')}, b=a.substr(a,1,1000000)`).diagnostics)).toEqual([]);
+    expect(evalErrors(ingest(raw, `${build('""')}, b=a.substr(a,1,1000001)`).diagnostics)).toHaveLength(1);
+  });
+
+  it('holds the arguments of one call to ten of the largest values', () => {
+    const args = (n: number) => Array<string>(n).fill('a').join(',');
+    const run4M = (n: number) => ingest('x'.repeat(2_000), `a=replace(_raw,"x",_raw), b=max(${args(n)})`);
+    expect(evalErrors(run4M(12).diagnostics)).toEqual([]);
+    expect(evalErrors(run4M(13).diagnostics)).toHaveLength(1);
+  });
+
+  it('stops the results of a run at a total', () => {
+    const { result, diagnostics } = ingest(
+      'x\n'.repeat(60),
+      'a="xxxxxxxxxx", ' + Array<string>(18).fill('a=a.a').join(', '),
+    );
+    expect(result.eventCount).toBe(60);
+    expect(evalErrors(diagnostics).some((d) => d.message.includes('200,000,000 characters together'))).toBe(true);
+  });
+
+  it('stops EVAL as it does INGEST_EVAL', () => {
+    const grown = `EVAL-b = replace(_raw,"x",_raw._raw)\n`;
+    const { result, diagnostics } = run('x'.repeat(2_000), `${UNMERGED}${grown}`, {});
+    expect(result.events[0]?.fields['b']).toBeUndefined();
+    expect(evalErrors(diagnostics)).toHaveLength(1);
+  });
+
+  // No regex call in the expressions, so nothing else reads the deadline.
+  it.each<[RunStage, string, string]>([
+    ['EVAL', `${UNMERGED}EVAL-b = 1+1\n`, ''],
+    ['TRANSFORMS', `${UNMERGED}TRANSFORMS-ie = ie\n`, '[ie]\nINGEST_EVAL = b=1+1\n'],
+  ])('reads the deadline at %s for each assignment', (stage, props, transforms) => {
+    let clock = 0;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    try {
+      const { diagnostics } = runPipeline('one', META, props, transforms, {
+        perEventPipeline: false,
+        now: NOW,
+        limits: { maxRunMs: 1_000 },
+        onStage: (s) => {
+          if (s === stage) clock = 2_000;
+        },
+      });
+      expect(diagnostics.filter((d) => d.code === 'time-budget-reached')).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('maxClones (#86)', () => {
   const chain = (n: number, stanza: string) => ({
     props: `${stanza}\nSHOULD_LINEMERGE = false\nTRANSFORMS-c = ${Array.from({ length: n }, (_, i) => `c${i}`).join(', ')}\n`,

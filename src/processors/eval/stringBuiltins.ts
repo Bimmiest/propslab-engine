@@ -2,7 +2,7 @@
 
 import { type RegexMatch } from '../../utils/splunkRegex';
 import { type Builtin, evalRegex, mvResult, onString } from './builtinShared';
-import { type EvalValue, strArg, toMv, toNum, toStr } from './values';
+import { checkValueSize, type EvalValue, strArg, toMv, toNum, toStr, valueSize } from './values';
 
 // The engine type-checks against ES2022 alone; the UTF-8 encoder is not ES but
 // is a global in browsers, Web Workers and Node alike (see truncator.ts).
@@ -93,7 +93,18 @@ export const STRING_BUILTINS: Record<string, Builtin> = {
     if (s === null) return null;
     const regex = evalRegex(ctx, 'replace', toStr(args[1]));
     if (!regex) return s;
-    const replaced = regex.replace(s, splunkReplacement(toStr(args[2])), true);
+    const expand = splunkReplacement(toStr(args[2]));
+    // Counted as it grows: each match can add text as long as the event.
+    let size = 0;
+    const replaced = regex.replace(
+      s,
+      (match) => {
+        const text = expand(match);
+        checkValueSize((size += text.length));
+        return text;
+      },
+      true,
+    );
     // The scan ends at a limit with the matches it found, and replaces those.
     if (regex.lastError !== undefined) ctx.onRegexLimit?.('replace', regex.source, regex.lastError);
     return replaced;
@@ -118,7 +129,10 @@ export const STRING_BUILTINS: Record<string, Builtin> = {
   mvjoin: (args) => {
     // A NULL delimiter is NULL, not an empty join.
     if (args[0] === null || args[0] === undefined || args[1] === null) return null;
-    return toMv(args[0]).join(toStr(args[1]));
+    const values = toMv(args[0]);
+    const delimiter = toStr(args[1]);
+    checkValueSize(valueSize(values) + values.length * delimiter.length);
+    return values.join(delimiter);
   },
 };
 
