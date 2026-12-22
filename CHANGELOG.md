@@ -10,6 +10,9 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ### Fixed
 
+- A long run of spaces inside a value does not make `KV_MODE` or `EXTRACT`
+  slow. Before, 983 KB of such text took 10 s and ran past `maxRunMs`
+  ([#88](https://github.com/Bimmiest/propslab-engine/issues/88)).
 - A `TIME_FORMAT` that backtracks stops at a regex limit and at `maxRunMs`, and
   a warning with the code `regex-limit-reached` says so. Before, a row of
   directives such as `%H%H%H…` ran past the time budget of the run
