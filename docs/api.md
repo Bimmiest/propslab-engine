@@ -104,6 +104,7 @@ The conf text:
 | `sed-delimiter-missing` | A `SEDCMD` expression has no closing delimiter. |
 | `sed-sets-unequal-length` | The two sets of a `SEDCMD` `y///` do not have the same length. |
 | `sed-flag-not-simulated` | A `SEDCMD` has the numeric occurrence flag (`s/…/…/N`), which the engine does not simulate. |
+| `sed-text-ignored` | A `SEDCMD` has text after a command that is not a flag and not another command. |
 | `transform-no-write-meta` | An index-time transform extracts fields, with no `WRITE_META = true` and no `DEST_KEY`. Splunk keeps none of them. |
 | `report-no-format` | A `REPORT-` stanza matched, with no `FORMAT` and no named groups. It extracts nothing. |
 

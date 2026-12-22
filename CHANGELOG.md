@@ -14,6 +14,9 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
   the new code `clone-limit-reached` says so. `limits.maxClones` changes the
   limit. Before, seven stanzas under `[default]` made 95,901 events from one
   ([#86](https://github.com/Bimmiest/propslab-engine/issues/86)).
+- `parseSedCommands` and `sedPatterns` read each command of a `SEDCMD` value.
+  `parseSedExpression` and `sedPattern` still give the first one
+  ([#84](https://github.com/Bimmiest/propslab-engine/issues/84)).
 
 ### Fixed
 
@@ -29,6 +32,11 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
   and gives an `eval-error`. The two directives also stop at `maxRunMs`.
   Before, `a=mvappend(a,a)` repeated 32 times used all the memory of the
   process ([#87](https://github.com/Bimmiest/propslab-engine/issues/87)).
+- A `SEDCMD` with several commands, such as `s/a/b/g s/c/d/g`, runs all of them.
+  Before, only the first ran, with no diagnostic, so the preview showed data
+  that the config masks. Text after a command that is not a flag and not
+  another command gives a warning with the new code `sed-text-ignored`
+  ([#84](https://github.com/Bimmiest/propslab-engine/issues/84)).
 
 ## 0.6.0 — 2026-12-04
 

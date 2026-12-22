@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applySedCommands, parseSedExpression, sedPattern } from '../processors/sedCmd';
+import { applySedCommands, parseSedCommands, parseSedExpression, sedPattern, sedPatterns } from '../processors/sedCmd';
 import type { SplunkEvent, ConfDirective, ValidationDiagnostic } from '../types';
 import { runCtx, FIXED_NOW } from './runCtx';
 import { makeEvent } from '../test/makeEvent';
@@ -364,5 +364,67 @@ describe('applySedCommands — sed edge cases', () => {
 
   it('keeps every character a y/// set does not name', () => {
     expect(sub('y/a/b/', 'xyz a')).toBe('xyz b');
+  });
+});
+
+// Doc-derived (props.conf.spec, SEDCMD-<class>): a sed script is a
+// space-separated list of sed commands.
+describe('a SEDCMD value with several commands (#84)', () => {
+  const apply = (raw: string, value: string) => {
+    const diags: ValidationDiagnostic[] = [];
+    const out = applySedCommands([event(raw)], [sedDir('mask', value)], runCtx(FIXED_NOW, diags))[0]!;
+    return { out, codes: diags.map((d) => d.code), diags };
+  };
+
+  it('runs each one, in order, on what the one before it left', () => {
+    const { out, codes } = apply('ssn=123456789 cc=4111', 's/ssn=\\d{5}(\\d{4})/ssn=xxxxx\\1/g s/cc=\\d+/cc=XXXX/g');
+    expect(out._raw).toBe('ssn=xxxxx6789 cc=XXXX');
+    expect(codes).toEqual([]);
+    expect(apply('a', 's/a/b/ s/b/c/').out._raw).toBe('c');
+  });
+
+  it('takes a y///, a different delimiter and a tab between commands', () => {
+    expect(apply('abc 1/2', 'y/abc/xyz/\ts#1/2#half#  s/half/one half/').out._raw).toBe('xyz one half');
+  });
+
+  it('keeps spaces and an escaped delimiter inside a command', () => {
+    const { out, codes } = apply('a b/c', 's/a b\\/c/s x\\/y z/g');
+    expect(out._raw).toBe('s x/y z');
+    expect(codes).toEqual([]);
+  });
+
+  it.each([
+    ['s/a/b/g nonsense', 'b b'],
+    ['s/a/b/gs/x/y/', 'b b'],
+    ['s/a/b/x', 'b a'],
+    ['y/a/b/g', 'b b'],
+  ])('reports the text it does not run in %s', (value, raw) => {
+    const { out, codes } = apply('a a', value);
+    expect(out._raw).toBe(raw);
+    expect(codes).toEqual(['sed-text-ignored']);
+  });
+
+  it('runs the commands beside one that is broken', () => {
+    const unclosed = apply('a c', 's/a/b/ s/c/d');
+    expect(unclosed.out._raw).toBe('b c');
+    expect(unclosed.codes).toEqual(['sed-delimiter-missing']);
+    const invalid = apply('a c', 's/(/b/ s/c/d/');
+    expect(invalid.out._raw).toBe('a d');
+    expect(invalid.codes).toEqual(['regex-invalid']);
+  });
+
+  it('reports no match only when no command of the value changed the event', () => {
+    const noOps = (value: string) => apply('a', value).out.noOps ?? [];
+    expect(noOps('s/z/y/ s/a/b/')).toEqual([]);
+    expect(noOps('s/z/y/ s/x/w/')).toHaveLength(1);
+  });
+
+  it('gives the callers every command and pattern', () => {
+    const value = 's/a/b/ y/c/d/ s/e/f/g';
+    expect(sedPatterns(value)).toEqual(['a', 'e']);
+    expect(sedPattern(value)).toBe('a');
+    expect(parseSedCommands(value)).toHaveLength(3);
+    expect(sedPatterns('y/c/d/')).toEqual([]);
+    expect(parseSedCommands('')).toEqual([]);
   });
 });
