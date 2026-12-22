@@ -8,6 +8,8 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-22
+
 ### Added
 
 - `CLONE_SOURCETYPE` makes 50,000 copies at most in one run, and a warning with
