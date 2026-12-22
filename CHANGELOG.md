@@ -27,6 +27,11 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
   a warning with the code `regex-limit-reached` says so. Before, a row of
   directives such as `%H%H%H…` ran past the time budget of the run
   ([#85](https://github.com/Bimmiest/propslab-engine/issues/85)).
+- An `EVAL` or `INGEST_EVAL` result has a size limit: 5,000,000 characters for
+  one value and 200,000,000 for a run. Past it, the assignment writes nothing
+  and gives an `eval-error`. The two directives also stop at `maxRunMs`.
+  Before, `a=mvappend(a,a)` repeated 32 times used all the memory of the
+  process ([#87](https://github.com/Bimmiest/propslab-engine/issues/87)).
 - A `SEDCMD` with several commands, such as `s/a/b/g s/c/d/g`, runs all of them.
   Before, only the first ran, with no diagnostic, so the preview showed data
   that the config masks. Text after a command that is not a flag and not

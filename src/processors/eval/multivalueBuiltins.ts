@@ -1,7 +1,7 @@
 // The eval multivalue functions.
 
 import { type Builtin, evalRegex, mvResult, stub } from './builtinShared';
-import { type EvalValue, toMv, toNum, toStr } from './values';
+import { checkValueSize, type EvalValue, toMv, toNum, toStr, valueSize } from './values';
 
 function mvindex(args: EvalValue[]): EvalValue {
   const mv = toMv(args[0]);
@@ -42,7 +42,10 @@ export const MULTIVALUE_BUILTINS: Record<string, Builtin> = {
   mvindex,
   mvfilter: stub('mvfilter', (args) => mvResult(toMv(args[0]))),
   // A NULL argument adds no values: mvappend(missing, "a") is "a" (propslab#446).
-  mvappend: (args) => mvResult(args.flatMap(toMv)),
+  mvappend: (args) => {
+    checkValueSize(args.reduce<number>((size, arg) => size + valueSize(arg), 0));
+    return mvResult(args.flatMap(toMv));
+  },
   mvdedup: (args) => mvResult([...new Set(toMv(args[0]))]),
   mvfind: (args, ctx) => {
     const mv = toMv(args[0]);

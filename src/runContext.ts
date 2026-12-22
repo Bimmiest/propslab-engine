@@ -158,6 +158,33 @@ function createCloneBudget(limit: number): CloneBudget {
 }
 
 /**
+ * The most text the EVAL and INGEST_EVAL results of one run hold together, by
+ * `valueSize`. Each result has a limit of its own (`MAX_VALUE_SIZE`), but a
+ * run has thousands of events and each can hold many results (#87).
+ */
+export const MAX_EVAL_OUTPUT = 200_000_000;
+
+/** What the results of EVAL and INGEST_EVAL can still take in this run. */
+export interface EvalOutputBudget {
+  /** Count a result of `size`; throws once the run's results pass {@link MAX_EVAL_OUTPUT}. */
+  add(size: number): void;
+}
+
+function createEvalOutputBudget(): EvalOutputBudget {
+  let used = 0;
+  return {
+    add(size) {
+      if (used + size > MAX_EVAL_OUTPUT) {
+        throw new Error(
+          `the results of this run are larger than ${MAX_EVAL_OUTPUT.toLocaleString('en-US')} characters together, the most the simulator holds`,
+        );
+      }
+      used += size;
+    },
+  };
+}
+
+/**
  * Work derived from a config object that every event of the run would
  * otherwise redo, kept for the run's length (a parsed expression, say). The
  * config objects are the same ones for every event, so they are the key; a
@@ -195,6 +222,7 @@ export interface RunContext {
   /** The `Date.now()` time `limits.maxRunMs` runs out at. */
   readonly deadline: number;
   readonly explanations: ExplanationBudget;
+  readonly evalOutput: EvalOutputBudget;
   readonly clones: CloneBudget;
   /** Per-run cache of compiled config; see {@link RunMemo}. */
   readonly memo: RunMemo;
@@ -222,6 +250,7 @@ export function createRunContext(init: RunContextInit): RunContext {
     limits,
     deadline: init.deadline ?? Date.now() + limits.maxRunMs,
     explanations: createBudget(limits.explanationsPerDirective),
+    evalOutput: createEvalOutputBudget(),
     clones: createCloneBudget(limits.maxClones),
     memo: createMemo(),
     ...(init.onStage ? { onStage: init.onStage } : {}),
