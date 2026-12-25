@@ -32,7 +32,7 @@ if (fullRun || process.env['CI']) {
   });
 }
 
-const UNIT_TESTS = ['src/**/*.test.ts', 'scripts/**/*.test.{ts,mjs}'];
+const UNIT_TESTS = ['src/**/*.test.ts', 'cli/**/*.test.ts', 'scripts/**/*.test.{ts,mjs}'];
 const EVIDENCE_TEST = 'src/__tests__/directiveEvidence.test.ts';
 
 export default defineConfig({
@@ -86,7 +86,7 @@ export default defineConfig({
       // `include` covers every source file, not only the imported ones, so a
       // file with no test counts as 0% rather than being absent. An untested
       // file is exactly what a floor exists to notice.
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.ts', 'cli/**/*.ts'],
       // Each exclusion carries its reason. Nothing is excluded to flatter the
       // numbers.
       exclude: [
@@ -94,6 +94,10 @@ export default defineConfig({
         'src/**/*.test.ts',
         'src/**/__tests__/**',
         'src/test/**',
+        'cli/**/*.test.ts',
+        // Connects the command to the process, and starts it when it loads.
+        // scripts/check-cli-tarball.mjs runs it as a user gets it.
+        'cli/main.ts',
         // Type-only modules compile to nothing, so they report 0% forever.
         'src/types.ts',
         'src/scaffold/types.ts',

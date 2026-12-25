@@ -272,5 +272,6 @@ and a ruleset stops a `v*` tag from moving.
    and the lockfile.
 3. Open a pull request, and merge it when CI is green.
 4. Tag the merge commit with `git tag -a vx.y.z <sha> -m "Release x.y.z"`,
-   and push the tag.
+   and push the tag. `release.yml` makes the GitHub Release with the
+   command-line tool.
 5. Bump the pin in each consumer.

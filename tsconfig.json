@@ -14,5 +14,5 @@
     // from the JSDoc (propslab#575).
     "allowJs": true
   },
-  "include": ["src", "scripts/**/*.test.ts", "vitest.config.ts", "vitest.stryker.config.ts"]
+  "include": ["src", "cli", "vite.cli.config.ts", "scripts/**/*.test.ts", "vitest.config.ts", "vitest.stryker.config.ts"]
 }

@@ -111,6 +111,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The command-line tool, as a release packs it: a green unit test does not
+      # prove that the bundle starts with nothing installed (ADR 0009).
+      - name: The command-line tool runs from its tarball
+        run: |
+          npm run build:cli
+          node scripts/pack-cli.mjs "$RUNNER_TEMP/cli"
+          node scripts/check-cli-tarball.mjs "$RUNNER_TEMP"/cli/propslab-*.tgz
+
       # The documentation properties that are facts rather than judgements:
       # every relative link resolves, the ADR index agrees with its directory.
       - name: Documentation links and the ADR index

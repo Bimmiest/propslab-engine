@@ -88,6 +88,9 @@ heading in the topic file of that area: [ci.md](ci.md),
 | `npm test` | Runs all the tests. A full run also records the evidence for the evidence gate ([testing.md](testing.md#the-evidence-gate)). |
 | `npm run test:coverage` | Runs the tests with the coverage floors. |
 | `npm run build` | Type-checks `src/` as a consumer gets it: no tests, no Node types, ES2022 only. It emits nothing. |
+| `npm run build:cli` | Builds the command `propslab` into `dist/`: one file of JavaScript, and `pcre2.wasm`. |
+| `node scripts/pack-cli.mjs [out-dir]` | Packs that build as the tarball of a release. |
+| `node scripts/check-cli-tarball.mjs <tarball>` | Runs the command from the tarball, as a user gets it. |
 | `npm run test:mutation` | Runs Stryker. Add `-- --mutate <file>` for one file. |
 | `npm run test:mutation:canary` | Proves that Stryker still runs the tests of each mutant. |
 | `node scripts/check-wasm-checksum.mjs` | Compares the installed `pcre2.wasm` with `pcre2.wasm.sha256`. |

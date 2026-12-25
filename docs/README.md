@@ -13,6 +13,7 @@ documents at the root are listed in the [README](../README.md#documentation).
 | [adr/README.md](adr/README.md) | The decisions, and why we made them |
 | [api.md](api.md) | How to call the engine: `runPipeline`, layered input, the regex engine and the limits of a run |
 | [ci.md](ci.md) | Each CI job, what makes it fail, and what to do when a check fails only in CI |
+| [cli.md](cli.md) | How to check a `props.conf` in CI with the command `propslab check` |
 | [code-style.md](code-style.md) | The rules for the layout, the lint, the types and the code comments |
 | [dependencies.md](dependencies.md) | The rules for dependencies, and how to review a Dependabot pull request |
 | [development.md](development.md) | How to set up a checkout, run the gates, record tech debt, and the traps |
