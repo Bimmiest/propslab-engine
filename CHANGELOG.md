@@ -8,6 +8,8 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+## 0.8.0 — 2026-12-25
+
 ### Added
 
 - A command, `propslab check`, runs a sample log through a `props.conf` and
