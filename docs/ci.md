@@ -55,5 +55,10 @@ Thus, do not start a run again and push at the same time.
 - **`roster.yml`** runs each week. It checks that each `ignored` directive
   in `src/directiveSupport.ts` names an issue that is still open, and opens an
   issue with the `scheduled-roster` label when one is closed.
-- **The `verify` job** also checks the checksum of the regex engine's
+- **`release.yml`** runs on a `v*` tag. It builds the command-line tool, and
+  makes the GitHub Release that carries it
+  ([ADR 0009](adr/0009-a-release-carries-the-command-line-tool-as-a-tarball.md)).
+  A manual run is a rehearsal: it does not sign or publish.
+- **The `verify` job** builds the command-line tool, packs it and runs it from
+  the tarball. It also checks the checksum of the regex engine's
   WebAssembly module, before the lint ([dependencies.md](dependencies.md#in-this-repository)).

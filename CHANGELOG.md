@@ -8,6 +8,13 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Added
+
+- A command, `propslab check`, runs a sample log through a `props.conf` and
+  fails on a problem or on a result that is not the expected one, for a CI job.
+  Each release carries it as a tarball. [docs/cli.md](docs/cli.md) says how to
+  use it ([#104](https://github.com/Bimmiest/propslab-engine/issues/104)).
+
 ## 0.7.0 — 2026-12-22
 
 ### Added

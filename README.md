@@ -95,6 +95,9 @@ input, how to load the regex engine in a browser, a worker and Node, and the
 limits of a run. [docs/pipeline.md](docs/pipeline.md) gives the order of the
 stages and stanza precedence.
 
+To check a `props.conf` in CI, use the command `propslab check`
+([docs/cli.md](docs/cli.md)).
+
 ## Installation
 
 ```bash

@@ -67,6 +67,7 @@ to check when you change it.
 | [0006](0006-the-package-ships-its-source-owns-the-regex-engine-pin-and-keeps-propslabs-test-layout.md) | The package ships its source, owns the regex engine's pin, and keeps propslab's test layout | Accepted |
 | [0007](0007-the-ocsf-check-is-presence-only-one-level-deep-with-no-profiles.md) | The OCSF check is presence only, one level deep, with no profiles | Accepted |
 | [0008](0008-mutation-testing-ignores-the-words-of-a-diagnostic-message.md) | Mutation testing ignores the words of a diagnostic message | Accepted |
+| [0009](0009-a-release-carries-the-command-line-tool-as-a-tarball.md) | A release carries the command-line tool as a tarball | Accepted |
 
 ## Numbers with no record
 

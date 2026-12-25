@@ -14,7 +14,9 @@ and the advisory are published together.
 
 propslab-engine is a library with no I/O. It reads text that its caller gives
 it (a raw log, a `props.conf`, a `transforms.conf`) and returns a result. It
-makes no network calls, reads and writes no files, and stores nothing. Its
+makes no network calls, reads and writes no files, and stores nothing. The
+command `propslab check` reads the files that its arguments name, and writes
+only to its output. The library's
 callers give it text that a user wrote, and some run it on configs that an
 LLM agent wrote ([propslab's MCP server](https://github.com/Bimmiest/propslab/tree/main/packages/mcp-server)).
 Thus the attack surface is the input text, and what the engine does with it.
