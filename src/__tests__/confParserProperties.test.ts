@@ -17,7 +17,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parseConf } from '../parser/confParser';
 import { fcSeed } from '../test/fcSeed';
 import { prng } from '../test/prng';
@@ -166,8 +166,8 @@ const parsed = (text: string) =>
 // ── Properties ──────────────────────────────────────────
 
 describe('confParser — serialise → parse round-trips the directive map', () => {
-  it('recovers every stanza, key and value, in order', () => {
-    fc.assert(
+  it('recovers every stanza, key and value, in order', async () => {
+    await fc.assert(
       fc.property(model, layout, (stanzas, seed) => {
         const text = serialise(stanzas, prng(seed));
         expect(parsed(text)).toEqual(expected(stanzas));
@@ -176,8 +176,8 @@ describe('confParser — serialise → parse round-trips the directive map', () 
     );
   });
 
-  it('numbers each directive by the physical line its key is on', () => {
-    fc.assert(
+  it('numbers each directive by the physical line its key is on', async () => {
+    await fc.assert(
       fc.property(model, layout, (stanzas, seed) => {
         const text = serialise(stanzas, prng(seed));
         const physical = text.split(/\r?\n/);
@@ -211,8 +211,8 @@ describe('confParser — continuation semantics', () => {
     fc.array(valueChar, { maxLength: 12 }).map((cs) => cs.join('')),
   );
 
-  it('a trailing single backslash appends the next physical line, whatever it holds', () => {
-    fc.assert(
+  it('a trailing single backslash appends the next physical line, whatever it holds', async () => {
+    await fc.assert(
       fc.property(value, anyLine, fc.constantFrom('\n', '\r\n'), (v, next, eol) => {
         const text = `[s]${eol}K = ${v}\\${eol}${next}${eol}AFTER = 1${eol}`;
         const conf = parseConf(text, 'props.conf');
@@ -235,8 +235,8 @@ describe('confParser — continuation semantics', () => {
     );
   });
 
-  it('an even run of trailing backslashes is literal and ends the value', () => {
-    fc.assert(
+  it('an even run of trailing backslashes is literal and ends the value', async () => {
+    await fc.assert(
       fc.property(value, fc.integer({ min: 1, max: 3 }), (v, pairs) => {
         const literal = `${v}${'\\\\'.repeat(pairs)}`;
         const directives = parseConf(`[s]\nK = ${literal}\nNEXT = 1\n`, 'props.conf').stanzas[0]!.directives;

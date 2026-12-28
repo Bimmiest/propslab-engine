@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { compileWildcard } from '../wildcardMatch';
 import { fcSeed } from '../../test/fcSeed';
 
@@ -61,9 +61,9 @@ describe('compileWildcard', () => {
     expect(m('ab*ba', 'abba')).toBe(true);
   });
 
-  it('agrees with the regex compilation it replaced', () => {
+  it('agrees with the regex compilation it replaced', async () => {
     const chars = fc.constantFrom('a', 'b', '*', '.', '\n', '\\');
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(chars, { maxLength: 8 }).map((c) => c.join('')),
         fc

@@ -75,7 +75,7 @@ export default defineConfig([
     rules: {
       // A helper that asserts on the test's behalf is named `expect…`, which
       // the pattern covers, so a new one takes that name rather than an entry.
-      // `fc.assert` is the one other assertion: it throws with the shrunk
+      // `fc.assert` is the one other assertion: it rejects with the shrunk
       // counterexample when a property is false.
       'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expect*', 'fc.assert'] }],
       'vitest/no-identical-title': 'error',

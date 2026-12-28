@@ -25,7 +25,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parseTimestamp } from '../utils/strftime';
 import { formatStrftime } from '../utils/strftimeFormat';
 import { recognizeTimestamp } from '../processors/timestampRecognizer';
@@ -231,8 +231,8 @@ function isLeap(y: number): boolean {
 // ── Properties ──────────────────────────────────────────
 
 describe('parseTimestamp — reads back the instant a format rendered', () => {
-  it('for every layout, fraction width and zone spelling, whatever the host zone', () => {
-    fc.assert(
+  it('for every layout, fraction width and zone spelling, whatever the host zone', async () => {
+    await fc.assert(
       fc.property(stamp, hostOffset, ({ format, text, expected }, host) => {
         const parsed = inHostZone(host, () => parseTimestamp(text, format));
         expect(parsed?.getTime()).toBe(expected);
@@ -241,9 +241,9 @@ describe('parseTimestamp — reads back the instant a format rendered', () => {
     );
   });
 
-  it('applies a fallback TZ to a stamp that carries no zone', () => {
+  it('applies a fallback TZ to a stamp that carries no zone', async () => {
     const noZone = stamp.filter((s) => !s.format.includes('%z'));
-    fc.assert(
+    await fc.assert(
       fc.property(noZone, zone, hostOffset, ({ format, text, expected }, tz, host) => {
         // The text was rendered as UTC wall time; read in `tz`, it is that far off.
         const parsed = inHostZone(host, () => parseTimestamp(text, format, spellZone(tz)));
@@ -252,7 +252,7 @@ describe('parseTimestamp — reads back the instant a format rendered', () => {
     );
   });
 
-  it('round-trips formatStrftime, which renders in the host zone', () => {
+  it('round-trips formatStrftime, which renders in the host zone', async () => {
     const format = fc.constantFrom(
       '%Y-%m-%dT%H:%M:%S.%3N%z',
       '%d/%b/%Y:%H:%M:%S %z',
@@ -262,7 +262,7 @@ describe('parseTimestamp — reads back the instant a format rendered', () => {
       '%s.%3N',
     );
     // %s reads 10–13 digits, so from 2001-09-09; %y pivots at 69, so up to 2068.
-    fc.assert(
+    await fc.assert(
       fc.property(inYears(2002, 2067), format, hostOffset, (at, fmt, host) => {
         const text = inHostZone(host, () => formatStrftime(new Date(at), fmt));
         const precision = fmt.includes('N') ? 1 : 1000;
@@ -295,8 +295,8 @@ describe('recognizeTimestamp — reads an ISO stamp of any fraction width and zo
       return { line: `${g.before}${text}${g.after}`, text, start: g.before.length, expected };
     });
 
-  it('finds the whole stamp and its instant, whatever surrounds it', () => {
-    fc.assert(
+  it('finds the whole stamp and its instant, whatever surrounds it', async () => {
+    await fc.assert(
       fc.property(iso, hostOffset, ({ line, text, start, expected }, host) => {
         const found = inHostZone(host, () => recognizeTimestamp(line));
         expect(found).toMatchObject({ start, text });
@@ -310,9 +310,9 @@ describe('extractTimestamps — places _time at the instant TIME_FORMAT reads', 
   const event = (raw: string): SplunkEvent => makeEvent(raw);
   const dir = (key: string, value: string) => ({ key, value, line: 1, directiveType: key });
 
-  it('with or without TIME_PREFIX, for a now inside the sanity bounds', () => {
+  it('with or without TIME_PREFIX, for a now inside the sanity bounds', async () => {
     const recent = stamp.filter((s) => s.expected > Date.UTC(1971, 0, 1) && s.expected < Date.UTC(2100, 0, 1));
-    fc.assert(
+    await fc.assert(
       fc.property(
         recent,
         fc.boolean(),
@@ -354,8 +354,8 @@ describe('parseTimestamp — a yearless stamp is the most recent one it can be',
         .map((at) => ({ ...g, at })),
     );
 
-  it('never lands more than the tolerance past now, and no later candidate would', () => {
-    fc.assert(
+  it('never lands more than the tolerance past now, and no later candidate would', async () => {
+    await fc.assert(
       fc.property(yearless, ({ now, at, zone: z, format, host }) => {
         const offset = z === undefined ? 0 : offsetOf(z);
         const fmt = z === undefined ? format : `${format} %z`;

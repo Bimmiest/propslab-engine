@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { cachedFormatCount, parseTimestamp, strftimeToRegex } from '../strftime';
 import { formatSpecifiers, formatStrftime, supportedSpecifiers, unsupportedSpecifiers } from '../strftimeFormat';
 import { cachedZoneCount, parseTzAlias } from '../timeZones';
@@ -462,10 +462,10 @@ describe('formatStrftime then parseTimestamp agree for every specifier (propslab
     }
   });
 
-  it('reads back the instant each format rendered', () => {
+  it('reads back the instant each format rendered', async () => {
     // %s reads 10-13 digits, so from 2001-09-09; %y pivots at 69, so up to 2068.
     const instant = fc.integer({ min: Date.UTC(2002, 0, 1), max: Date.UTC(2067, 11, 31) });
-    fc.assert(
+    await fc.assert(
       fc.property(instant, fc.constantFrom(...cases), (ms, format) => {
         const text = formatStrftime(new Date(ms), format);
         const width = /%(\d)N/.exec(format)?.[1];

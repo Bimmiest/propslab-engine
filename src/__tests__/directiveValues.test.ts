@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   effectiveBool,
   effectiveDirective,
@@ -269,8 +269,8 @@ describe('every boolean directive follows one rule (propslab#473)', () => {
     expect(booleanDirectives.length).toBeGreaterThan(5);
   });
 
-  it('parseSplunkBool: true spellings are true, everything else false, empty takes the default', () => {
-    fc.assert(
+  it('parseSplunkBool: true spellings are true, everything else false, empty takes the default', async () => {
+    await fc.assert(
       fc.property(value, fc.boolean(), (v, fallback) => {
         const t = v.trim().toLowerCase();
         const expected = t === '' ? fallback : ['1', 'true', 't', 'yes', 'y', 'on'].includes(t);
@@ -279,8 +279,8 @@ describe('every boolean directive follows one rule (propslab#473)', () => {
     );
   });
 
-  it('the linter flags a boolean directive exactly when the reader will not recognise its value', () => {
-    fc.assert(
+  it('the linter flags a boolean directive exactly when the reader will not recognise its value', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...booleanDirectives), value, (info, v) => {
         const file = info.appliesTo === 'transforms.conf' ? 'transforms.conf' : 'props.conf';
         const diagnostics: ValidationDiagnostic[] = [];

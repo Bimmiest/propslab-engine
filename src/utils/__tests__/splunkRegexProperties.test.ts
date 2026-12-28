@@ -38,7 +38,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { safeRegex, type SplunkRegex } from '../splunkRegex';
 import { fcSeed } from '../../test/fcSeed';
 
@@ -317,8 +317,8 @@ const SUPPORTS_SCOPED_MODIFIERS = (() => {
 // ── Properties ──────────────────────────────────────────
 
 describe('PCRE2 agrees with JS on the syntax the two share (propslab#368)', () => {
-  it('compiles every generated pattern but a lookbehind of unbounded length', () => {
-    fc.assert(
+  it('compiles every generated pattern but a lookbehind of unbounded length', async () => {
+    await fc.assert(
       fc.property(pcrePattern, ({ js, pcre: p }) => {
         expect(() => new RegExp(js), js).not.toThrow();
         if (!UNBOUNDED_LOOKBEHIND.test(p)) expect(pcre(p), p).not.toBeNull();
@@ -326,8 +326,8 @@ describe('PCRE2 agrees with JS on the syntax the two share (propslab#368)', () =
     );
   });
 
-  it('finds the same first match from every offset', () => {
-    fc.assert(
+  it('finds the same first match from every offset', async () => {
+    await fc.assert(
       fc.property(pcrePattern, subjects, ({ js, pcre: p }, strings) => {
         const re = pcre(p);
         if (!re) return;
@@ -336,8 +336,8 @@ describe('PCRE2 agrees with JS on the syntax the two share (propslab#368)', () =
     );
   });
 
-  it('reads the JS spelling of named groups the same as the PCRE one', () => {
-    fc.assert(
+  it('reads the JS spelling of named groups the same as the PCRE one', async () => {
+    await fc.assert(
       fc.property(pcrePattern, subjects, ({ js, pcre: p }, strings) => {
         const re = pcre(js);
         if (!re) return;
@@ -347,8 +347,8 @@ describe('PCRE2 agrees with JS on the syntax the two share (propslab#368)', () =
     );
   });
 
-  it('treats a leading (?i) as the JS i flag', () => {
-    fc.assert(
+  it('treats a leading (?i) as the JS i flag', async () => {
+    await fc.assert(
       fc.property(pcrePattern, subjects, ({ js, pcre: p }, strings) => {
         const re = pcre(`(?i)${p}`);
         if (!re) return;
@@ -390,8 +390,8 @@ describe('PCRE2 agrees with JS on the syntax the two share (propslab#368)', () =
 
   it.runIf(SUPPORTS_SCOPED_MODIFIERS)(
     'scopes a mid-pattern (?i) to the rest of its group and each later alternative',
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(midPattern, subjects, ({ outer, inGroup, pre, post, rest }, strings) => {
           const tail = rest === undefined ? '' : `|${seqText(rest, 'pcre')}`;
           const tailJs = rest === undefined ? '' : `|(?i:(?:${seqText(rest)}))`;

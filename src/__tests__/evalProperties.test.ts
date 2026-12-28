@@ -19,7 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parseExpression, type Node } from '../processors/eval/parser';
 import { evalNode } from '../processors/eval/evaluator';
 import type { EvalValue } from '../processors/eval/values';
@@ -312,8 +312,8 @@ describe('eval parser robustness (propslab#340)', () => {
     fc.string({ maxLength: 3 }),
   );
 
-  it('throws only its own parse errors on arbitrary token soup', () => {
-    fc.assert(
+  it('throws only its own parse errors on arbitrary token soup', async () => {
+    await fc.assert(
       fc.property(fc.array(fragment, { maxLength: 25 }), fc.array(fc.constantFrom('', ' ')), (parts, seps) => {
         expectParseErrorOnly(parts.map((p, i) => p + (seps[i] ?? '')).join(''));
       }),
@@ -321,13 +321,13 @@ describe('eval parser robustness (propslab#340)', () => {
     );
   });
 
-  it('throws only its own parse errors on arbitrary strings', () => {
-    fc.assert(fc.property(fc.string({ maxLength: 40 }), (s) => expectParseErrorOnly(s)));
+  it('throws only its own parse errors on arbitrary strings', async () => {
+    await fc.assert(fc.property(fc.string({ maxLength: 40 }), (s) => expectParseErrorOnly(s)));
   });
 
-  it('refuses deep nesting with its depth error, not a stack overflow', () => {
+  it('refuses deep nesting with its depth error, not a stack overflow', async () => {
     const opener = fc.constantFrom('(', 'if(', 'NOT (', '-(', 'a IN (', 'a NOT in (', 'in(a, ');
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(opener, { minLength: 1, maxLength: 4 }),
         fc.integer({ min: 1, max: 3000 }),
@@ -341,8 +341,8 @@ describe('eval parser robustness (propslab#340)', () => {
     );
   });
 
-  it('parses every expression the grammar generates, into the AST the grammar says', () => {
-    fc.assert(
+  it('parses every expression the grammar generates, into the AST the grammar says', async () => {
+    await fc.assert(
       fc.property(expr, fc.integer(), (g, seed) => {
         const text = render(g.toks, prng(seed));
         expect(normalize(parseExpression(text)), text).toEqual(normalize(g.node));
@@ -375,8 +375,8 @@ function normalize(node: Node): Node {
 // ── (b) keyword case and whitespace never change the result ──
 
 describe('eval keyword casing and whitespace (propslab#340)', () => {
-  it('gives the same outcome for any casing of the keywords and any whitespace', () => {
-    fc.assert(
+  it('gives the same outcome for any casing of the keywords and any whitespace', async () => {
+    await fc.assert(
       fc.property(expr, fc.integer(), fc.integer(), (g, s1, s2) => {
         const one = render(g.toks, prng(s1));
         const two = render(g.toks, prng(s2));
@@ -395,8 +395,8 @@ describe('eval operator equivalences (propslab#340)', () => {
   const text = (g: Gen) => canonical(g.toks);
   const items = (l: Gen[]) => l.map(text).join(', ');
 
-  it('x NOT IN (l) is NOT (x IN (l))', () => {
-    fc.assert(
+  it('x NOT IN (l) is NOT (x IN (l))', async () => {
+    await fc.assert(
       fc.property(expr, list, fc.integer(), fc.integer(), (x, l, s1, s2) => {
         const lhs = `(${text(x)}) ${cased('not', s1)} ${cased('in', s2)} (${items(l)})`;
         const rhs = `${cased('not', s2)} ((${text(x)}) ${cased('in', s1)} (${items(l)}))`;
@@ -406,8 +406,8 @@ describe('eval operator equivalences (propslab#340)', () => {
     );
   });
 
-  it('in(x, l) is x IN (l)', () => {
-    fc.assert(
+  it('in(x, l) is x IN (l)', async () => {
+    await fc.assert(
       fc.property(expr, list, fc.integer(), (x, l, s) => {
         const fn = `${cased('in', s)}(${text(x)}, ${items(l)})`;
         const op = `(${text(x)}) ${cased('in', s + 1)} (${items(l)})`;
@@ -417,8 +417,8 @@ describe('eval operator equivalences (propslab#340)', () => {
     );
   });
 
-  it('NOT in(x, l) is x NOT IN (l)', () => {
-    fc.assert(
+  it('NOT in(x, l) is x NOT IN (l)', async () => {
+    await fc.assert(
       fc.property(expr, list, fc.integer(), (x, l, s) => {
         const fn = `${cased('not', s)} ${cased('in', s + 1)}(${text(x)}, ${items(l)})`;
         const op = `(${text(x)}) ${cased('not', s + 2)} ${cased('in', s + 3)}(${items(l)})`;
@@ -427,11 +427,11 @@ describe('eval operator equivalences (propslab#340)', () => {
     );
   });
 
-  it('a XOR b is (a OR b) AND NOT (a AND b) on booleans', () => {
+  it('a XOR b is (a OR b) AND NOT (a AND b) on booleans', async () => {
     // Coerced through NOT NOT so both sides are booleans or NULL whatever the
     // operands are; three-valued logic keeps the identity for NULL too.
     const bool = expr.map((g) => `NOT NOT (${text(g)})`);
-    fc.assert(
+    await fc.assert(
       fc.property(bool, bool, fc.integer(), (a, b, s) => {
         const xor = `(${a}) ${cased('xor', s)} (${b})`;
         const expanded = `((${a}) OR (${b})) AND NOT ((${a}) AND (${b}))`;
@@ -479,8 +479,8 @@ function print(node: Node): string {
 }
 
 describe('eval AST print/parse round trip (propslab#340)', () => {
-  it('parses a printed AST back to the same AST', () => {
-    fc.assert(
+  it('parses a printed AST back to the same AST', async () => {
+    await fc.assert(
       fc.property(expr, fc.integer(), (g, seed) => {
         const ast = parseExpression(render(g.toks, prng(seed)));
         const printed = print(ast);
@@ -500,8 +500,8 @@ describe('eval NULL propagation (propslab#343)', () => {
   const text = (g: Gen) => canonical(g.toks);
   const op = fc.constantFrom('=', '==', '!=', '<', '>', '<=', '>=', 'LIKE');
 
-  it('a comparison with an absent field is NULL, on either side', () => {
-    fc.assert(
+  it('a comparison with an absent field is NULL, on either side', async () => {
+    await fc.assert(
       fc.property(op, expr, (o, g) => {
         for (const e of [`missing ${o} (${text(g)})`, `(${text(g)}) ${o} missing`]) {
           expect(outcome(e), e).toEqual({ value: null });
@@ -510,8 +510,8 @@ describe('eval NULL propagation (propslab#343)', () => {
     );
   });
 
-  it('takes the else branch of if(), with or without NOT', () => {
-    fc.assert(
+  it('takes the else branch of if(), with or without NOT', async () => {
+    await fc.assert(
       fc.property(op, expr, fc.boolean(), (o, g, not) => {
         const cond = `${not ? 'NOT ' : ''}(missing ${o} (${text(g)}))`;
         const e = `if(${cond}, "then", "else")`;
@@ -520,8 +520,8 @@ describe('eval NULL propagation (propslab#343)', () => {
     );
   });
 
-  it('an absent field IN or NOT IN any list is NULL', () => {
-    fc.assert(
+  it('an absent field IN or NOT IN any list is NULL', async () => {
+    await fc.assert(
       fc.property(fc.array(expr, { minLength: 1, maxLength: 3 }), fc.boolean(), (l, negate) => {
         const e = `missing ${negate ? 'NOT IN' : 'IN'} (${l.map(text).join(', ')})`;
         expect(outcome(e), e).toEqual({ value: null });
@@ -529,8 +529,8 @@ describe('eval NULL propagation (propslab#343)', () => {
     );
   });
 
-  it('NULL AND x is false or NULL, NULL OR x is true or NULL, never the other', () => {
-    fc.assert(
+  it('NULL AND x is false or NULL, NULL OR x is true or NULL, never the other', async () => {
+    await fc.assert(
       fc.property(expr, (g) => {
         const and = outcome(`(missing = 1) AND (${text(g)})`);
         const or = outcome(`(missing = 1) OR (${text(g)})`);
