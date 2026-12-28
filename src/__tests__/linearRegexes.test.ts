@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { DIRECTIVE_RE } from '../parser/confParser';
 import { parseExtractValue } from '../processors/fieldExtractor';
 import { appendStanza } from '../scaffold/serialize';
@@ -27,8 +27,8 @@ const detect = (raw: string) => detectLineFormat(raw, raw.split(/\r?\n/));
 describe('DIRECTIVE_RE', () => {
   const lazyKey = /^([^\s=[][^=]*?)\s*=\s*(.*)$/;
 
-  it('matches and captures what a lazy key and a (.*) value did', () => {
-    fc.assert(
+  it('matches and captures what a lazy key and a (.*) value did', async () => {
+    await fc.assert(
       fc.property(text('a', 'b', ' ', '\t', '=', '[', '!', '\n', '\r', '\u2028'), (line) => {
         expect(DIRECTIVE_RE.exec(line)?.slice(1)).toEqual(lazyKey.exec(line)?.slice(1));
       }),
@@ -50,8 +50,8 @@ describe('parseExtractValue', () => {
     return m ? { pattern: m[1], sourceField: unquoteFieldName(m[2] ?? '') } : { pattern: trimmed };
   };
 
-  it('splits off the last " in <field>" as the greedy regex did', () => {
-    fc.assert(
+  it('splits off the last " in <field>" as the greedy regex did', async () => {
+    await fc.assert(
       fc.property(text('a', 'in', 'x.y', ' ', '\t', "'", '"', '(', '\\s'), (value) => {
         expect(parseExtractValue(value)).toEqual(byRegex(value));
       }),
@@ -69,8 +69,8 @@ describe('parseExtractValue', () => {
 });
 
 describe('appendStanza', () => {
-  it('drops the trailing whitespace that a \\s+$ replace dropped', () => {
-    fc.assert(
+  it('drops the trailing whitespace that a \\s+$ replace dropped', async () => {
+    await fc.assert(
       fc.property(text('a', ' ', '\t', '\n', '\u00a0', '\u2028'), (existing) => {
         const trimmed = existing.replace(/\s+$/, '');
         expect(appendStanza(existing, '[s]')).toBe(trimmed ? `${trimmed}\n\n[s]\n` : '[s]\n');
@@ -95,8 +95,8 @@ describe('normalizeSourcetype', () => {
     return normalized && normalized !== trimmed ? normalized : null;
   };
 
-  it('trims the ends as stripping runs of ":" did', () => {
-    fc.assert(
+  it('trims the ends as stripping runs of ":" did', async () => {
+    await fc.assert(
       fc.property(text('a', 'B', '1', ':', '_', '-', ' ', '.'), (current) => {
         expect(normalizeSourcetype(current)).toBe(byRuns(current));
       }),
@@ -114,8 +114,8 @@ describe('xmlElementTags', () => {
       m[2] === undefined ? [] : [{ name: m[2], closing: Boolean(m[1]), selfClosing: Boolean(m[3]) }],
     );
 
-  it('finds the element tags that the tag pattern found', () => {
-    fc.assert(
+  it('finds the element tags that the tag pattern found', async () => {
+    await fc.assert(
       fc.property(
         text('<', '>', '/', '<!--', '-->', '<![CDATA[', ']]>', '<?', '<!', '"', "'", 'a', 'b:c', ' ', '\n', '='),
         (raw) => {

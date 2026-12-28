@@ -18,7 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parseTimestamp } from '../strftime';
 import { fcSeed } from '../../test/fcSeed';
 
@@ -127,8 +127,8 @@ const nearTransition = fc
   .filter((g): g is { zone: (typeof ZONES)[number]; t: Transition; wall: number } => g !== null);
 
 describe('IANA wall clocks across DST transitions', () => {
-  it('read to the instant the zone showed, first occurrence in an overlap, forward in a gap', () => {
-    fc.assert(
+  it('read to the instant the zone showed, first occurrence in an overlap, forward in a gap', async () => {
+    await fc.assert(
       fc.property(nearTransition, ({ zone, t, wall }) => {
         const parsed = parseTimestamp(render(wall), '%Y-%m-%d %H:%M:%S.%3N', zone);
         expect(parsed?.getTime(), `${render(wall)} ${zone}`).toBe(expectedInstant(zone, wall, t));
@@ -141,11 +141,11 @@ describe('IANA wall clocks across DST transitions', () => {
     // was within reach of a busy machine.
   }, 20_000);
 
-  it('generates gaps and overlaps on both sides of UTC, in both hemispheres', () => {
+  it('generates gaps and overlaps on both sides of UTC, in both hemispheres', async () => {
     // Guards the generator: a property that never reached a gap would pass
     // against the old east-of-UTC-only resolution.
     const seen = new Set<string>();
-    fc.assert(
+    await fc.assert(
       fc.property(nearTransition, ({ t, wall }) => {
         const local = wall - t.at - t.before * MIN;
         const width = (t.after - t.before) * MIN;

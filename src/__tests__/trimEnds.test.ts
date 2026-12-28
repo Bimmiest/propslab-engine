@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { runPipeline } from '../pipeline';
 import { fcSeed } from '../test/fcSeed';
 import { trimEnds } from '../utils/trimEnds';
@@ -9,8 +9,8 @@ fc.configureGlobal({ seed: fcSeed(88), numRuns: 1000 });
 describe('trimEnds (#88)', () => {
   const units = fc.array(fc.constantFrom(' ', '\t', '\n', '\v', '\f', '\r', '\u00a0', 'a', 'é'), { maxLength: 12 });
 
-  it('trims what the regexes it replaced trimmed, and nothing else', () => {
-    fc.assert(
+  it('trims what the regexes it replaced trimmed, and nothing else', async () => {
+    await fc.assert(
       fc.property(units, (parts) => {
         const text = parts.join('');
         expect(trimEnds(text, ' ')).toBe(text.replace(/^ +| +$/g, ''));

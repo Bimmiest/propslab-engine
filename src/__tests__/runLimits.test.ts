@@ -18,7 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { runPipeline } from '../pipeline';
 import { splitSegments } from '../processors/lineBreaker';
 import { DEFAULT_LIMITS, type RunLimits } from '../runContext';
@@ -290,8 +290,8 @@ describe('every RunLimits entry bounds the run (propslab#479)', () => {
   const line = fc.string({ unit: fc.constantFrom('a', 'b', ' ', '=', '1'), maxLength: 6 });
   const lines = fc.array(line, { maxLength: 30 }).map((ls) => ls.join('\n'));
 
-  it('maxRawChars: what is processed is a prefix of the input no longer than the cap, ending on a line', () => {
-    fc.assert(
+  it('maxRawChars: what is processed is a prefix of the input no longer than the cap, ending on a line', async () => {
+    await fc.assert(
       fc.property(lines, fc.integer({ min: 1, max: 60 }), (raw, maxRawChars) => {
         fc.pre(raw.trim() !== '');
         const { result } = run(raw, UNMERGED, { maxRawChars });
@@ -310,9 +310,9 @@ describe('every RunLimits entry bounds the run (propslab#479)', () => {
     );
   });
 
-  it('maxEvents: never more events than the cap, and the same first events as an uncapped run', () => {
+  it('maxEvents: never more events than the cap, and the same first events as an uncapped run', async () => {
     const breaker = fc.constantFrom(undefined, '()', '(\\n)', '(a)', '([\\r\\n]+)');
-    fc.assert(
+    await fc.assert(
       fc.property(lines, breaker, fc.boolean(), fc.integer({ min: 1, max: 20 }), (raw, lb, merge, maxEvents) => {
         fc.pre(raw.trim() !== '');
         const props = `[st]\nSHOULD_LINEMERGE = ${String(merge)}\n${lb === undefined ? '' : `LINE_BREAKER = ${lb}\n`}`;
@@ -327,8 +327,8 @@ describe('every RunLimits entry bounds the run (propslab#479)', () => {
     );
   });
 
-  it('explanationsPerDirective: no directive is analysed for more misses than the limit', () => {
-    fc.assert(
+  it('explanationsPerDirective: no directive is analysed for more misses than the limit', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 30 }), fc.integer({ min: 0, max: 10 }), (n, limit) => {
         const props = `${UNMERGED}EXTRACT-miss = (?<never>zzz)\nEXTRACT-also = (?<nope>qqq)\n`;
         const raw = Array.from({ length: n }, (_, i) => `line ${i}`).join('\n');
