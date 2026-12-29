@@ -8,6 +8,15 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Fixed
+
+- `EXTRACT-<class> = <regex> in <field>` reads the name of the field as Splunk
+  does: letters, digits and underscores only. With a name in quotes, or with a
+  dot or a hyphen, the complete value is the regex. Before, the preview showed
+  fields that Splunk does not make
+  ([#115](https://github.com/Bimmiest/propslab-engine/issues/115),
+  [ADR 0011](docs/adr/0011-only-letters-digits-and-underscores-name-a-field-after-in.md)).
+
 ## 0.9.0 — 2026-12-29
 
 ### Fixed

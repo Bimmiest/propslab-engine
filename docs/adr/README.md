@@ -69,6 +69,7 @@ to check when you change it.
 | [0008](0008-mutation-testing-ignores-the-words-of-a-diagnostic-message.md) | Mutation testing ignores the words of a diagnostic message | Accepted |
 | [0009](0009-a-release-carries-the-command-line-tool-as-a-tarball.md) | A release carries the command-line tool as a tarball | Accepted |
 | [0010](0010-a-single-quote-is-part-of-the-name-in-fieldalias.md) | A single quote is part of the name in FIELDALIAS | Accepted |
+| [0011](0011-only-letters-digits-and-underscores-name-a-field-after-in.md) | Only letters, digits and underscores name a field after `in` | Accepted |
 
 ## Numbers with no record
 

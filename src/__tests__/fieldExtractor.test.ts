@@ -72,15 +72,21 @@ describe('extractFields — fieldOffsets provenance', () => {
     expect(e.fieldOffsets?.['v']).toBeUndefined();
   });
 
-  it('resolves a single-quoted "in" source field (nested JSON name with a period)', () => {
-    const e = extractFields(
-      [event('raw', { 'event.message': 'key=value' })],
-      [dir('key', "(?<k>\\w+)=(?<v>\\w+) in 'event.message'")],
-      runCtx(FIXED_NOW),
-    )[0]!;
-    expect(e.fields['k']).toBe('key');
-    expect(e.fields['v']).toBe('value');
-  });
+  // ADR 0011: only letters, digits and underscores name a field after `in`.
+  it.each(["'message'", '"message"', 'event.message', "'event.message'", 'my-field'])(
+    'reads "in %s" as part of the regex, not as a source field',
+    (name) => {
+      const fields = { message: 'key=value', 'event.message': 'key=value', 'my-field': 'key=value' };
+      const directives = [dir('left', `(?<left>\\w+) in ${name}`)];
+      const [other, literal] = extractFields(
+        [event('raw', fields), event(`logged in ${name}`, fields)],
+        directives,
+        runCtx(FIXED_NOW),
+      );
+      expect(other!.fields['left']).toBeUndefined();
+      expect(literal!.fields['left']).toBe('logged');
+    },
+  );
 
   it('distinguishes repeated identical values by capture position (double-highlight fix)', () => {
     // The reported bug: a regex-extracted value also happens to appear elsewhere in _raw.
