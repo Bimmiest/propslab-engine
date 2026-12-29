@@ -8,6 +8,8 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+## 0.10.0 — 2026-12-29
+
 ### Fixed
 
 - `EXTRACT-<class> = <regex> in <field>` reads the name of the field as Splunk
