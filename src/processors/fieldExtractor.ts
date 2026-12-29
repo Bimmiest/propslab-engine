@@ -4,7 +4,6 @@ import { explainNoMatch, noOpDirectiveKey, type NoOpReason } from '../noOpExplai
 import { effectiveValue } from '../utils/directiveValues';
 import { isInternalField } from '../utils/internalFields';
 import { byClassName } from '../utils/asciiCompare';
-import { unquoteFieldName } from '../utils/fieldRef';
 import { getMetadataField } from '../utils/metadataFields';
 import { getField, hasField, setField } from '../utils/fieldBag';
 import { trimEnds } from '../utils/trimEnds';
@@ -270,33 +269,26 @@ const isSpace = (c: string | undefined): boolean => c !== undefined && /\s/.test
 
 /**
  * `<pattern> in <field>`, read from the end. Only the last ` in <field>` splits,
- * so a regex body that holds the word "in" stays whole. The field may be single-
- * or double-quoted, so that a nested-JSON name with a period stays one token
- * (Splunk requires quotes for such names); the quotes are removed here. The
- * pattern is everything before the one whitespace character in front of `in`.
+ * so a regex body that holds the word "in" stays whole. The field is letters,
+ * digits and underscores only: Splunk reads the value with any other name, in
+ * quotes or with a period, as one regex (ADR 0011). The pattern is everything
+ * before the one whitespace character in front of `in`.
  * Read backward, because a regex for the same split backtracked through a long
  * run of whitespace once for each character before it (#20).
  */
 function splitInSuffix(s: string): { pattern: string; sourceField: string } | null {
   let end = s.length;
   while (isSpace(s[end - 1])) end--;
-  const last = s[end - 1];
-  let start: number;
-  if (last === "'" || last === '"') {
-    start = end >= 2 ? s.lastIndexOf(last, end - 2) : -1;
-    if (start < 0) return null;
-  } else {
-    start = end;
-    while (start > 0 && /[\w.]/.test(s[start - 1] ?? '')) start--;
-    if (start === end) return null;
-  }
+  let start = end;
+  while (start > 0 && /\w/.test(s[start - 1] ?? '')) start--;
+  if (start === end) return null;
   let i = start;
   if (!isSpace(s[i - 1])) return null;
   while (isSpace(s[i - 1])) i--;
   if (i < 2 || s.slice(i - 2, i) !== 'in') return null;
   i -= 2;
   if (i < 2 || !isSpace(s[i - 1])) return null;
-  return { pattern: s.slice(0, i - 1), sourceField: unquoteFieldName(s.slice(start, end)) };
+  return { pattern: s.slice(0, i - 1), sourceField: s.slice(start, end) };
 }
 
 /**

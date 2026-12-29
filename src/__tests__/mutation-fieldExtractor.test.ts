@@ -231,9 +231,13 @@ describe('parseExtractValue', () => {
     expect(parseExtractValue('  (?<a>\\w+) in src   ')).toEqual({ pattern: '(?<a>\\w+)', sourceField: 'src' });
   });
 
-  it('accepts a double-quoted field name containing a space', () => {
-    expect(parseExtractValue('(?<a>\\w+) in "my field"')).toEqual({ pattern: '(?<a>\\w+)', sourceField: 'my field' });
-  });
+  it.each(['"my field"', '"src"', "'src'", 'a.b', 'a-b', '{src}'])(
+    'keeps "in %s" in the pattern (ADR 0011)',
+    (name) => {
+      const value = `(?<a>\\w+) in ${name}`;
+      expect(parseExtractValue(value)).toEqual({ pattern: value });
+    },
+  );
 
   it('keeps a pattern that spans lines', () => {
     expect(parseExtractValue('a\nb(?<x>\\d) in src')).toEqual({ pattern: 'a\nb(?<x>\\d)', sourceField: 'src' });

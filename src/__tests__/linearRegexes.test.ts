@@ -14,7 +14,6 @@ import { parseExtractValue } from '../processors/fieldExtractor';
 import { appendStanza } from '../scaffold/serialize';
 import { normalizeSourcetype } from '../scaffold/analyzers/sourcetype';
 import { detectLineFormat, xmlElementTags } from '../scaffold/analyzers/lineFormat';
-import { unquoteFieldName } from '../utils/fieldRef';
 import { fcSeed } from '../test/fcSeed';
 
 fc.configureGlobal({ seed: fcSeed(2020), numRuns: 1000 });
@@ -46,8 +45,8 @@ describe('DIRECTIVE_RE', () => {
 describe('parseExtractValue', () => {
   const byRegex = (value: string) => {
     const trimmed = value.trim();
-    const m = /^([\s\S]+)\s+in\s+('[^']*'|"[^"]*"|[\w.]+)\s*$/.exec(trimmed);
-    return m ? { pattern: m[1], sourceField: unquoteFieldName(m[2] ?? '') } : { pattern: trimmed };
+    const m = /^([\s\S]+)\s+in\s+(\w+)\s*$/.exec(trimmed);
+    return m ? { pattern: m[1], sourceField: m[2] } : { pattern: trimmed };
   };
 
   it('splits off the last " in <field>" as the greedy regex did', async () => {
