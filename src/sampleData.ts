@@ -131,7 +131,7 @@ TIME_FORMAT = %Y-%m-%dT%H:%M:%S.%7N%z
 MAX_TIMESTAMP_LOOKAHEAD = 30
 KV_MODE = xml
 
-FIELDALIAS-cim = TargetUserName AS user IpAddress AS src 'Event.System.Computer' AS dest
+FIELDALIAS-cim = TargetUserName AS user IpAddress AS src Event.System.Computer AS dest
 EVAL-action = case('Event.System.EventID'=="4624", "success", 'Event.System.EventID'=="4625", "failure")
 EVAL-app = if(LogonType=="3", "win:remote", "win:local")`,
     transformsConf: ``,
@@ -157,7 +157,7 @@ KV_MODE = none
 AUTO_KV_JSON = false
 
 FIELDALIAS-src = sourceIPAddress AS src
-FIELDALIAS-user = 'userIdentity.userName' AS user
+FIELDALIAS-user = userIdentity.userName AS user
 EVAL-action = if(isnull(errorCode), "success", "failure")`,
     transformsConf: ``,
   },

@@ -290,6 +290,7 @@ export const DIAGNOSTIC_CODES = [
   'xml-pipeline-missing',
   'line-breaker-no-capture-group',
   'field-alias-wildcard',
+  'field-alias-single-quotes',
   'field-name-needs-quotes',
   'leading-underscore-stripped',
   'sed-not-an-expression',

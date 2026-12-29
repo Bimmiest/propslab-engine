@@ -193,23 +193,34 @@ describe('applyFieldAliases — wildcards are not supported (Splunk parity)', ()
   });
 });
 
-describe('applyFieldAliases — dotted (nested JSON) field names', () => {
-  it('resolves a single-quoted dotted source field', () => {
-    const e = applyFieldAliases(
-      [event({ 'event.field': 'V' })],
-      [dir('a', "'event.field' AS myfield")],
-      runCtx(FIXED_NOW),
-    )[0]!;
-    expect(e.fields['myfield']).toBe('V');
+// Follows a test on Splunk 10.4.0, not the documentation: ADR 0010.
+describe('applyFieldAliases — quotes and special characters in a name (#112)', () => {
+  const run = (value: string) => {
+    const diags: ValidationDiagnostic[] = [];
+    const fields = { 'req.path': 'V', 'req.my-key': 'V', 'sp ace': 'V', plain: 'V' };
+    const e = applyFieldAliases([event(fields)], [dir('a', value)], runCtx(FIXED_NOW, diags))[0]!;
+    const added = Object.keys(e.fields).filter((f) => !Object.hasOwn(fields, f));
+    return { added, codes: diags.map((d) => d.code) };
+  };
+
+  it.each([
+    ['req.path AS x', 'x'],
+    ['req.my-key AS x', 'x'],
+    ['"req.path" AS x', 'x'],
+    ['"plain" AS x', 'x'],
+    ['"sp ace" AS x', 'x'],
+    ['plain AS i.plain', 'i.plain'],
+    ['plain AS "h.double"', 'h.double'],
+  ])('makes the alias, with no warning: %s', (value, target) => {
+    expect(run(value)).toEqual({ added: [target], codes: [] });
   });
 
-  it('warns when an unquoted dotted source name is used', () => {
-    const diags: ValidationDiagnostic[] = [];
-    applyFieldAliases([event({ 'event.field': 'V' })], [dir('a', 'event.field AS myfield')], runCtx(FIXED_NOW, diags));
-    const warn = diags.find((d) => d.code === 'field-name-needs-quotes');
-    expect(warn).toBeDefined();
-    expect(warn!.level).toBe('warning');
-    expect(warn!.suggestion).toBe("Use 'event.field' instead of event.field.");
+  it.each(["'req.path' AS x", "'plain' AS x", "'sp ace' ASNEW x"])('finds no field for a source: %s', (value) => {
+    expect(run(value)).toEqual({ added: [], codes: ['field-alias-single-quotes'] });
+  });
+
+  it('keeps the single quotes in the name of a target', () => {
+    expect(run("plain AS 'g.single'")).toEqual({ added: ["'g.single'"], codes: ['field-alias-single-quotes'] });
   });
 
   it('does not warn for a plain unquoted source with no special characters', () => {
@@ -257,21 +268,24 @@ describe('applyFieldAliases — diagnostics', () => {
     ]);
   });
 
-  it('warns once about an unquoted dotted source used by several aliases', () => {
-    expect(diagnose([event({ 'event.f': 'v' })], 'event.f AS x  event.f AS y')).toEqual([
+  it('warns once about a single-quoted source used by several aliases', () => {
+    expect(diagnose([event({ 'event.f': 'v' })], "'event.f' AS x  'event.f' AS y")).toEqual([
       {
-        code: 'field-name-needs-quotes',
+        code: 'field-alias-single-quotes',
         level: 'warning',
         message:
-          'FIELDALIAS-a: "event.f" contains characters that must be quoted to reference a field — ' +
-          "single-quote it: 'event.f'.",
+          'FIELDALIAS-a: in FIELDALIAS, single quotes are part of the field name, so \'event.f\' is not the field "event.f".',
         file: 'props.conf',
         line: 1,
         directiveKey: 'FIELDALIAS-a',
-        suggestion: "Use 'event.f' instead of event.f.",
+        suggestion: "Use event.f instead of 'event.f'.",
         field: 'event.f',
       },
     ]);
+  });
+
+  it('suggests double quotes for a name with a space', () => {
+    expect(diagnose([event({ a: 'v' })], "'sp ace' AS x")[0]?.suggestion).toBe('Use "sp ace" instead of \'sp ace\'.');
   });
 
   // Index-time extractions strip a field name's leading underscores, so an

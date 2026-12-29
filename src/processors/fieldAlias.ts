@@ -4,7 +4,7 @@ import { isInternalField } from '../utils/internalFields';
 import { byClassName } from '../utils/asciiCompare';
 import { getMetadataField } from '../utils/metadataFields';
 import { deleteField, getField, hasField, setField } from '../utils/fieldBag';
-import { unquoteFieldName, isQuotedFieldName, fieldNameNeedsQuoting, fieldQuotingWarning } from '../utils/fieldRef';
+import { isQuotedFieldName, unquoteAliasName, unquoteFieldName } from '../utils/fieldRef';
 import { atDirective } from '../parser/provenance';
 import type { RunContext, DiagnosticSink } from '../runContext';
 
@@ -131,11 +131,11 @@ function hasValue(value: string | string[] | undefined): value is string | strin
 function compileAliases(aliasDirectives: ConfDirective[], diagnostics?: DiagnosticSink): CompiledAlias[] {
   const compiled: CompiledAlias[] = [];
   const warnedWildcard = new Set<string>();
-  const warnedQuoting = new Set<string>();
+  const warnedSingleQuotes = new Set<string>();
   for (const dir of aliasDirectives) {
     for (const a of parseAliases(dir.value)) {
-      const source = unquoteFieldName(a.source);
-      const target = unquoteFieldName(a.target);
+      const source = unquoteAliasName(a.source);
+      const target = unquoteAliasName(a.target);
 
       // Splunk FIELDALIAS does NOT support wildcards (unlike the search-time
       // `rename` command, which is the usual source of this confusion). A `*` in
@@ -159,13 +159,23 @@ function compileAliases(aliasDirectives: ConfDirective[], diagnostics?: Diagnost
         continue;
       }
 
-      // A bare field name containing special characters (e.g. a nested-JSON
-      // field like `event.field`) won't resolve unquoted on the search head.
-      if (diagnostics && !isQuotedFieldName(a.source) && fieldNameNeedsQuoting(source) && !warnedQuoting.has(source)) {
-        warnedQuoting.add(source);
-        diagnostics.push(
-          fieldQuotingWarning(dir, source, 'contains characters that must be quoted to reference a field'),
-        );
+      // Single quotes are right in an EVAL, so they are an easy mistake here.
+      for (const name of [a.source, a.target]) {
+        const key = `${dir.line}|${name}`;
+        if (!name.startsWith("'") || !isQuotedFieldName(name) || warnedSingleQuotes.has(key)) continue;
+        warnedSingleQuotes.add(key);
+        const bare = unquoteFieldName(name);
+        const fixed = /\s/.test(bare) ? `"${bare}"` : bare;
+        diagnostics?.push({
+          code: 'field-alias-single-quotes',
+          level: 'warning',
+          message: `${dir.key}: in FIELDALIAS, single quotes are part of the field name, so ${name} is not the field "${bare}".`,
+          file: 'props.conf',
+          ...atDirective(dir),
+          directiveKey: dir.key,
+          suggestion: `Use ${fixed} instead of ${name}.`,
+          field: bare,
+        });
       }
 
       compiled.push({ source, target, mode: a.mode, directive: dir });
@@ -206,9 +216,8 @@ function maybeWarnStrippedRef(
 function parseAliases(value: string): AliasMapping[] {
   const aliases: AliasMapping[] = [];
   // Match `field1 AS field2` / `field1 ASNEW field2`. Each name may be a quoted
-  // token ('a.b' or "a.b") so field names with periods/spaces survive as one
-  // capture; compileAliases unquotes them. Raw (quoted) text is kept here so the
-  // quoting check can tell whether the user already quoted the name.
+  // token ('a b' or "a b") so a field name with a space survives as one capture;
+  // compileAliases unquotes it.
   const token = `'[^']*'|"[^"]*"|\\S+`;
   const regex = new RegExp(`(${token})\\s+\\b(AS(?:NEW)?)\\b\\s+(${token})`, 'gi');
   let match;

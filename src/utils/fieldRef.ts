@@ -2,12 +2,10 @@ import type { ConfDirective, ValidationDiagnostic } from '../types';
 import { atDirective } from '../parser/provenance';
 
 /**
- * Helpers for field-name references in props.conf directives (FIELDALIAS,
- * EXTRACT ... in, EVAL). Splunk requires a field name containing any character
- * outside [A-Za-z0-9_] to be wrapped in single (or double) quotes when it is
- * referenced — e.g. a nested-JSON field like `event.field`. These helpers
- * normalise a raw token and flag bare names that need quoting, so every
- * processor applies the same rule and emits the same diagnostic.
+ * Helpers for field-name references in props.conf directives. The directives do
+ * not agree on quotes. An eval expression needs single quotes around a name with
+ * a character outside [A-Za-z0-9_], e.g. a nested-JSON field like `event.field`.
+ * FIELDALIAS needs none, and reads double quotes only (ADR 0010).
  */
 
 /** True if the trimmed token is wrapped in a matched pair of single or double quotes. */
@@ -20,6 +18,11 @@ export function isQuotedFieldName(token: string): boolean {
 export function unquoteFieldName(token: string): string {
   const t = token.trim();
   return isQuotedFieldName(t) ? t.slice(1, -1) : t;
+}
+
+/** The name a FIELDALIAS token gives: a single quote is part of the name (ADR 0010). */
+export function unquoteAliasName(token: string): string {
+  return token.startsWith("'") ? token : unquoteFieldName(token);
 }
 
 /**

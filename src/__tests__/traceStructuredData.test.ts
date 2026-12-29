@@ -32,7 +32,7 @@ describe('FIELDALIAS — the step carries its alias pairs as data (propslab#128)
   it('survives a field name containing a space, which the old regex could not', () => {
     const r = applyFieldAliases(
       [ev({ 'my field': 'v' })],
-      [dir('FIELDALIAS-x', "'my field' AS dest", 'FIELDALIAS', 'x')],
+      [dir('FIELDALIAS-x', '"my field" AS dest', 'FIELDALIAS', 'x')],
       runCtx(FIXED_NOW),
     )[0]!;
     const step = r.processingTrace.find((t) => t.processor === 'FIELDALIAS')!;
