@@ -8,6 +8,8 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-29
+
 ### Fixed
 
 - `FIELDALIAS` reads quotes as Splunk does. A name with a dot or a hyphen needs
