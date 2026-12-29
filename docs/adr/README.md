@@ -68,6 +68,7 @@ to check when you change it.
 | [0007](0007-the-ocsf-check-is-presence-only-one-level-deep-with-no-profiles.md) | The OCSF check is presence only, one level deep, with no profiles | Accepted |
 | [0008](0008-mutation-testing-ignores-the-words-of-a-diagnostic-message.md) | Mutation testing ignores the words of a diagnostic message | Accepted |
 | [0009](0009-a-release-carries-the-command-line-tool-as-a-tarball.md) | A release carries the command-line tool as a tarball | Accepted |
+| [0010](0010-a-single-quote-is-part-of-the-name-in-fieldalias.md) | A single quote is part of the name in FIELDALIAS | Accepted |
 
 ## Numbers with no record
 

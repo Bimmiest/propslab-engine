@@ -8,6 +8,15 @@ A release changes `Unreleased` to `x.y.z — YYYY-MM-DD`, and adds a new `Unrele
 
 ## Unreleased
 
+### Fixed
+
+- `FIELDALIAS` reads quotes as Splunk does. A name with a dot or a hyphen needs
+  no quotes and gives no warning, and double quotes work. Single quotes are part
+  of the name, and a warning with the new code `field-alias-single-quotes` says
+  so. Before, the engine told you to add single quotes, and Splunk makes no field
+  from that line ([#112](https://github.com/Bimmiest/propslab-engine/issues/112),
+  [ADR 0010](docs/adr/0010-a-single-quote-is-part-of-the-name-in-fieldalias.md)).
+
 ## 0.8.0 — 2026-12-25
 
 ### Added

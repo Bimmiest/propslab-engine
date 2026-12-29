@@ -57,7 +57,7 @@ fields:
 | `reason` | Why it failed, from the part that failed: PCRE2 for `regex-invalid`, the parser or the evaluator for `eval-error`, the stage for `processor-failed`, and the parser of the first event for `json-invalid` and `extraction-failed`. |
 | `count` | How many events, for `json-invalid`, `extraction-failed`, and `processor-failed` when some events failed. How many characters went, for `raw-text-dropped`. |
 | `value` | The value that the diagnostic is about: the mode of `KV_MODE` or `INDEXED_EXTRACTIONS` for `json-invalid` and `extraction-failed`, the `DEST_KEY` for `setting-inert-in-phase` from `REPORT-`, and the epoch for `epoch-out-of-range`. |
-| `field` | The field, for `eval-error` and `field-name-needs-quotes`. |
+| `field` | The field, for `eval-error`, `field-alias-single-quotes` and `field-name-needs-quotes`. |
 | `stage` | The `RunStage` that failed, for `processor-failed`. |
 | `stanza` | The `transforms.conf` stanza, for each diagnostic of the transforms stage. |
 | `attributes` | The search-time attributes, for `setting-inert-in-phase` from `TRANSFORMS-`. |
@@ -98,7 +98,8 @@ The conf text:
 | `xml-pipeline-missing` | An XML value of `INDEXED_EXTRACTIONS`, with no valid `XML_INDEXED_EXTRACTIONS_PIPELINE`. Nothing is extracted. |
 | `line-breaker-no-capture-group` | `LINE_BREAKER` has no capture group. Splunk breaks on newlines. |
 | `field-alias-wildcard` | A `FIELDALIAS` has a wildcard. Splunk does not apply it. |
-| `field-name-needs-quotes` | A field name has characters that need single quotes. |
+| `field-alias-single-quotes` | A name in a `FIELDALIAS` has single quotes. Splunk reads them as part of the name. |
+| `field-name-needs-quotes` | A field name in an `EVAL-` expression has characters that need single quotes. |
 | `leading-underscore-stripped` | A directive names a field with leading underscores, and index time removed them from the name. |
 | `sed-not-an-expression` | The value of a `SEDCMD` is not a sed expression. |
 | `sed-delimiter-missing` | A `SEDCMD` expression has no closing delimiter. |
